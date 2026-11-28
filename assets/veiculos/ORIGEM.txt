@@ -24,3 +24,7 @@ saiu de la em 04/11 (e266bbd) e foi recuperada do historico em 16/11/2026 a pedi
 
 classica.glb, custom.glb, esportiva.glb e naked.glb (motos de IA: imagem do Gemini/Flow -> 3D TRELLIS.2): copiadas do Couro & Asfalto
 (public/modelos/moto-*.glb) em 17/11/2026, pedido do Maicon ("usa as motos 3d do couro e asfalto").
+
+Rodas separadas (28/11/2026, pedido do Maicon): suv.glb, picape.glb, caminhonete-policia.glb e viatura-suv.glb
+passaram pelo tools/rodas-carro.mjs (malha cortada em corpo + rodaFE/rodaFD/rodaTE/rodaTD, centro em extras.rodas)
+para as rodas girarem no jogo (js/rodas.js). Os outros carros (5-6 mil triangulos) nao dao para recortar bem.

@@ -210,6 +210,7 @@ function aoVolante(dt){
     const inc=(altura(q.x+fx*a,q.z+fz*a)-altura(q.x-fx*a,q.z-fz*a))/(2*a);
     if(!tecla.Space&&!toque.freio) c.v-=9.8*Math.max(-0.35,Math.min(0.35,inc))*dt*0.55; }
   const p=c.obj.position; jogador.position.set(p.x,0,p.z); rumo=c.h+Math.PI;
+  if(!c.tipo.moto) veic.rodarCarro(c,dt);
   if(c.tipo.moto){ girarRodas(c,dt);                                                    // moto: inclina na curva e o piloto vai junto
     c.obj.rotation.z=THREE.MathUtils.lerp(c.obj.rotation.z, giro*Math.min(1,Math.abs(c.v)/10)*(0.32+0.18*Math.min(1,Math.abs(c.v)/25))*Math.sign(c.v||1), Math.min(1,dt*5)); }
   // quebra-mola: eixo da frente e de trás sobem; quanto mais rápido, maior o pulo

@@ -1,0 +1,48 @@
+<!doctype html><meta charset="utf-8"><title>rodas</title><style>body{margin:0;background:#cbd5e1}</style>
+<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"}}</script>
+<script type="module">
+import * as THREE from 'three'; import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'; import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js'; import { DRACOLoader } from 'three/addons/loaders/DRACOLoader.js';
+const CARROS=['hatch','sedan','suv','suv2','picape','picape2','ambulancia','caminhonete-policia','viatura-suv','onibus'];
+const ren=new THREE.WebGLRenderer({antialias:true}); ren.setSize(900,500); document.body.append(ren.domElement);
+const scene=new THREE.Scene(); scene.background=new THREE.Color(0xcbd5e1); scene.add(new THREE.HemisphereLight(0xffffff,0x667788,2.2));
+const camera=new THREE.PerspectiveCamera(30,900/500,0.1,100); const loader=new GLTFLoader(); loader.setMeshoptDecoder(MeshoptDecoder); { const d=new DRACOLoader(); d.setDecoderPath('https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/libs/draco/gltf/'); loader.setDRACOLoader(d); } const vistas={}; const fim={};
+for(const id of CARROS){
+  const g=await new Promise(ok=>loader.load(`/assets/veiculos/${id}.glb`,ok,undefined,e=>{ console.log('falhou '+id+' '+e); ok(null); })); if(!g) continue;
+  const raiz=g.scene; raiz.updateMatrixWorld(true); let mesh=null; raiz.traverse(o=>{ if(o.isMesh&&!mesh) mesh=o; });
+  const geo=new THREE.BufferGeometry(), Q=mesh.geometry.attributes.position, F=new Float32Array(Q.count*3); for(let i=0;i<Q.count;i++){ F[3*i]=Q.getX(i); F[3*i+1]=Q.getY(i); F[3*i+2]=Q.getZ(i); }
+  geo.setAttribute('position',new THREE.BufferAttribute(F,3)); if(mesh.geometry.index) geo.setIndex(mesh.geometry.index.clone()); geo.applyMatrix4(mesh.matrixWorld); const P=geo.attributes.position, nV=P.count;   // quantizado (int16): passa para float antes de escalar
+  const idx=geo.index?geo.index.array:Array.from({length:nV},(_,i)=>i), nT=idx.length/3;
+  const bb=new THREE.Box3().setFromBufferAttribute(P), hx=Math.max(-bb.min.x,bb.max.x), y0=bb.min.y, alt=bb.max.y-bb.min.y, comp=bb.max.z-bb.min.z;
+  const r=Math.min(0.62,Math.max(0.28,0.21*alt)), larguraPneu=Math.max(0.22,r*0.7), xin=hx-larguraPneu-0.06;
+  const X=i=>P.getX(i),Y=i=>P.getY(i),Z=i=>P.getZ(i);
+  // eixos: onde mais tem vértice baixo e de lado, um na metade da frente e outro na de trás
+  const eixos=[];
+  for(const lado of [-1,1]){ let best=null;
+    for(let zc=lado<0?bb.min.z+r:0; lado<0?zc<0:zc<bb.max.z-r; zc+=0.03){ let n=0;
+      for(let i=0;i<nV;i++){ if(Math.abs(X(i))<xin) continue; const d=Math.hypot(Y(i)-(y0+r),Z(i)-zc); if(d<r) n++; }
+      if(!best||n>best.n) best={zc,n}; }
+    eixos.push(best.zc); }
+  const rodas=[]; const dentroV=new Uint8Array(nV);
+  for(const zc of eixos) for(const sx of [-1,1]){
+    const cy=y0+r; let tin=0,tcut=0,folga=0,disco=0; const usados=new Set(), lista=[];
+    const dentro=i=>Math.sign(X(i))===sx&&Math.abs(X(i))>=xin&&Math.hypot(Y(i)-cy,Z(i)-zc)<r*0.98;
+    for(let i=0;i<nV;i++){ if(Math.sign(X(i))!==sx||Math.abs(X(i))<xin) continue; const d=Math.hypot(Y(i)-cy,Z(i)-zc); if(d<r*0.98){ disco++; dentroV[i]=1; } else if(d<r*1.18) folga++; }
+    for(let t=0;t<nT;t++){ const a=idx[3*t],b=idx[3*t+1],c=idx[3*t+2], k=dentro(a)+dentro(b)+dentro(c);
+      if(k===3){ tin++; lista.push(t); usados.add(a);usados.add(b);usados.add(c); } else if(k>0) tcut++; }
+    // vértices da roda que também são usados por triângulos de fora (= roda grudada no corpo)
+    let comp_=0; for(let t=0;t<nT;t++){ const a=idx[3*t],b=idx[3*t+1],c=idx[3*t+2]; if(dentro(a)&&dentro(b)&&dentro(c)) continue; for(const v of [a,b,c]) if(usados.has(v)){ comp_++; break; } }
+    rodas.push({z:+zc.toFixed(2),lado:sx,triDentro:tin,triCortados:tcut,triDeFora_coladas:comp_,folgaAnel:+(folga/Math.max(1,disco)).toFixed(2),lista});
+  }
+  fim[id]={ medidas:[+(2*hx).toFixed(2),+alt.toFixed(2),+comp.toFixed(2)], raio:+r.toFixed(2), vertices:nV, triangulos:nT, rodas:rodas.map(({lista,...o})=>o) };
+  // vista de lado com os triângulos que iriam para a roda em vermelho
+  const marc=new THREE.BufferGeometry(); const pos=[]; for(const w of rodas) for(const t of w.lista) for(let k=0;k<3;k++){ const v=idx[3*t+k]; pos.push(X(v)+Math.sign(X(v))*0.004,Y(v),Z(v)); }
+  marc.setAttribute('position',new THREE.Float32BufferAttribute(pos,3));
+  const grupo=new THREE.Group(); grupo.add(raiz); grupo.add(new THREE.Mesh(marc,new THREE.MeshBasicMaterial({color:0xff0000,side:THREE.DoubleSide,transparent:true,opacity:0.55})));
+  const anel=[]; for(const zc of eixos){ const c=new THREE.Mesh(new THREE.RingGeometry(r*0.97,r*1.0,48),new THREE.MeshBasicMaterial({color:0x0000ff,side:THREE.DoubleSide})); c.rotation.y=Math.PI/2; c.position.set(hx+0.02,y0+r,zc); grupo.add(c); }
+  grupo.visible=false; scene.add(grupo); vistas[id]={grupo,hx,comp,alt,y0};
+  console.log(id, JSON.stringify(fim[id]));
+}
+window.__foto=id=>{ for(const k in vistas) vistas[k].grupo.visible=k===id; const v=vistas[id]; const d=v.comp*1.9;
+  camera.position.set(d,v.y0+v.alt*0.35,0); camera.lookAt(0,v.y0+v.alt*0.4,0); ren.render(scene,camera); };
+window.__fim=fim;
+</script>

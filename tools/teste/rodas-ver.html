@@ -1,0 +1,17 @@
+<!doctype html><meta charset="utf-8"><title>rodas</title><style>body{margin:0;background:#cbd5e1}</style>
+<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"}}</script>
+<script type="module">
+// Confere os carros com rodas recortadas: ?arq=caminho.glb · __pose(giro, esterco, vista)
+import * as THREE from 'three'; import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'; import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
+const ren=new THREE.WebGLRenderer({antialias:true}); ren.setSize(900,500); document.body.append(ren.domElement);
+const scene=new THREE.Scene(); scene.background=new THREE.Color(0xcbd5e1); scene.add(new THREE.HemisphereLight(0xffffff,0x667788,2.4));
+const camera=new THREE.PerspectiveCamera(30,900/500,0.1,100); const L=new GLTFLoader(); L.setMeshoptDecoder(MeshoptDecoder);
+const arq=new URLSearchParams(location.search).get('arq');
+L.load(arq,g=>{ const o=g.scene; scene.add(o); const rodas=(o.userData.rodas||[]).map(r=>{ const m=o.getObjectByName(r.nome); const piv=new THREE.Group(); piv.position.set(0,r.y,r.z); o.add(piv); piv.attach(m); piv.userData=r; return piv; });
+  window.__info={nomes:o.children.map(c=>c.name), rodas:o.userData.rodas};
+  window.__pose=(giro,est,vista)=>{ for(const p of rodas){ p.rotation.set(0,0,0); if(p.userData.frente) p.rotation.y=est; p.rotateX(giro); }
+    const b=new THREE.Box3().setFromObject(o), c=b.getCenter(new THREE.Vector3()), d=(b.max.z-b.min.z)*1.9;
+    if(vista==='lado') camera.position.set(c.x+d,c.y,c.z); else if(vista==='frente') camera.position.set(c.x+d*0.55,c.y+0.3,c.z-d*0.75); else camera.position.set(c.x+d*0.15,c.y-0.2,c.z-d*0.02+3);
+    camera.lookAt(c); ren.render(scene,camera); };
+  window.__ok=true; });
+</script>

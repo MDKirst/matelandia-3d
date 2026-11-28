@@ -12,6 +12,7 @@ import { fumaca, fogo, explosao } from './efeitos.js';
 import { prepararRodas, URBANA } from './moto.js';
 import { postesPerto } from './ceu.js';
 import { luzFreio } from './luzfreio.js';
+import { rodasCarro, girarRodasCarro } from './rodas.js';
 
 // vmax em m/s, acel em m/s², entre = distância entre-eixos (raio de curva), cam = distância da câmera
 const TIPOS = [
@@ -102,6 +103,7 @@ export async function iniciarVeiculos(){
     const c={tipo, obj, h:L.h, v:0, comp:tam.z, larg:tam.x, alt:tam.y, dano:0, quebrado:false, acum:0, queima:0, mats};
     if(tipo.moto){ obj.userData={...obj.userData,...g.scene.userData}; Object.assign(c,prepararRodas(obj)); obj.rotation.z=0.12; c.larg=Math.min(c.larg,0.9);
       if(vagaMoto&&tipo.id==='chopper'){ obj.position.set(vagaMoto.x,0,vagaMoto.z); c.h=vagaMoto.h; obj.rotation.y=vagaMoto.h; } }   // moto: no descanso, meio deitada
+    else c.rodasCarro=rodasCarro(obj);                                          // carro com rodas recortadas (rodas.js)
     frota.push(c); ok();
   }, undefined, e=>{ console.warn('veículo',tipo.arq,e); ok(); }))));
 }
@@ -146,7 +148,7 @@ export function dirigir(dt, acel, giro, freio, obstaculo){
   // giro do modelo de bicicleta, limitado pela aderência (~1,2 g): em alta não dá cavalo de pau (a não ser no freio de mão)
   let w = c.v/T.entre*Math.tan(esterco)*(driftando?1.7:1);
   const wMax = (driftando?26:12)/Math.max(Math.abs(c.v),1); w = Math.max(-wMax, Math.min(wMax, w));
-  const nh = c.h + w*dt;
+  const nh = c.h + w*dt; c.esterco=esterco;
   if(c.md===undefined||c.v<=0.5||T.moto) c.md=nh;                                // de ré, parado ou de moto: anda para onde aponta
   else { let d=nh-c.md; d=Math.atan2(Math.sin(d),Math.cos(d));
     const ader = driftando?1.6:(c.deriva>0.05?5:16);                            // soltou o freio: a traseira volta aos poucos (contraesterço)
@@ -185,6 +187,8 @@ function dentroDeVeiculo2(o,x,z){ const dx=x-o.obj.position.x, dz=z-o.obj.positi
   return Math.abs(dx*fx+dz*fz)<o.comp/2 && Math.abs(dx*ex+dz*ez)<o.larg/2; }
 
 export { frente, esquerda };
+// carro com rodas separadas: giram com a velocidade e as da frente viram com o volante (main.js chama todo quadro)
+export function rodarCarro(c,dt){ girarRodasCarro(c.rodasCarro, c.v, dt, (c.esterco||0)*1.6); }
 
 /* ───────── dano: fumaça cinza > fumaça preta > fogo > quebra ───────── */
 export function danificar(c, impacto){
@@ -235,6 +239,7 @@ export function adotar({obj, arq, x, z, h, esc=1, bicho=null, assento=null}){
   const c={tipo, obj, h:h??ry, v:0, comp:tam.z, larg:tam.x, alt:tam.y, dano:0, quebrado:false, acum:0, queima:0, mats, solto:true, arqRua:base.moto?null:arq};   // arqRua: garagem.js
   if(base.montaria){ Object.assign(c,{ montaria:true, bicho, assento, solto:false, semDano:true }); c.larg=Math.min(c.larg,0.9); frota.push(c); return c; }   // cavalo: some da frota ao desmontar (liberar)
   if(base.moto){ const rodas=prepararRodas(obj); rodas.raio*=esc; Object.assign(c,rodas); c.larg=Math.min(c.larg,0.9); c.assento=URBANA; }
+  if(!base.moto) c.rodasCarro=rodasCarro(obj);
   frota.push(c);
   const soltos=frota.filter(o=>o.solto&&o!==c&&o!==dirigindo);
   while(soltos.length>3){ const o=soltos.shift(); scene.remove(o.obj); frota.splice(frota.indexOf(o),1); }

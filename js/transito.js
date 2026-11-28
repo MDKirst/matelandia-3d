@@ -11,6 +11,7 @@ import { lombadas, alturaLombada } from './detalhes.js';
 import { fumaca, fogo } from './efeitos.js';
 import { perfil, altoNaRua } from './aterro.js';
 import { luzFreio } from './luzfreio.js';
+import { rodasCarro, girarRodasCarro } from './rodas.js';
 
 // só modelos gerados por IA 3D, já em metros e com a frente em -Z; peso = chance de sair.
 // suv/picape/cavalo: TRELLIS deste projeto. Os demais vieram do Couro & Asfalto (imagem do Gemini →
@@ -95,6 +96,7 @@ export async function iniciarTransito(px,pz){
     const box=new THREE.Box3().setFromObject(grupo), tam=box.getSize(new THREE.Vector3()), cz=(box.min.z+box.max.z)/2;
     for(const o of grupo.children) o.position.z-=cz;                                   // centro no meio do conjunto
     if(m.claro) grupo.traverse(o=>{ if(o.isMesh){ o.material=o.material.clone(); o.material.color.multiplyScalar(m.claro); } });
+    rodasCarro(grupo);                                                               // pivôs das rodas (os clones já nascem com eles)
     moldes[i]={cena:grupo, meio:tam.z/2, larg:tam.x/2, m};
   });
   const sorteio=Object.keys(moldes).flatMap(i=>Array(moldes[i].m.peso).fill(i)); if(!sorteio.length) return;
@@ -110,6 +112,7 @@ export async function iniciarTransito(px,pz){
     const c={obj, r:null, i:0, dir:1, s:0, v:0, vAlvo:0, vCruz:11+Math.random()*6, meio:md.meio, larg:md.larg, so:md.m.so, arq:md.m.partes[0].arq, policia:!!md.m.policia};
     if(md.m.policia){ c.vCruz=10+Math.random()*3; const b=new THREE.Box3().setFromObject(obj);   // giroflex no teto (pisca no atualizarTransito)
       c.giro=[0xff2a2a,0x2a5bff].map((cor,i)=>{ const m=new THREE.Mesh(new THREE.BoxGeometry(0.42,0.15,0.28),new THREE.MeshBasicMaterial({color:cor})); m.position.set(i?0.3:-0.3,b.max.y+0.05,0.15); obj.add(m); return m; }); }
+    c.rodas=rodasCarro(obj);
     if(!md.m.so) c.freioLuz=luzFreio(obj);                     // carreta/cavalo mecânico: conjunto em peças, fica sem
     colocar(c,px,pz); carros.push(c);
   }
@@ -181,6 +184,7 @@ export function atualizarTransito(dt, px, pz, outros){
     // vira suave (os modelos olham para -Z)
     const alvo=Math.atan2(-P.ux,-P.uz); let d=alvo-c.obj.rotation.y; d=Math.atan2(Math.sin(d),Math.cos(d));
     c.obj.rotation.y += d*Math.min(1,dt*6);
+    girarRodasCarro(c.rodas, c.v, dt, d*1.5);                                       // rodas recortadas (rodas.js): giram e esterçam na curva
   }
 }
 
