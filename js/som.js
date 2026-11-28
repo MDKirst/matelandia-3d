@@ -170,7 +170,8 @@ export async function gravarSom(nome, seg=2){
   const real=[ctx,mestre,ruido,sirene], off=new OfflineAudioContext(1,44100*seg,44100);
   ctx=off; mestre=off.createGain(); mestre.gain.value=0.8; mestre.connect(off.destination); sirene=null;
   ruido=off.createBuffer(1,off.sampleRate*2,off.sampleRate); { const d=ruido.getChannelData(0); for(let i=0;i<d.length;i++) d[i]=Math.random()*2-1; }
-  if(nome==='balada'){ bal=null; musicaBalada(0,true,0); bal.passo=512; bal.prox=0; bal.g.gain.value=0.34; musicaBalada(0,true,seg); bal=null; }
+  if(nome.startsWith('radio')){ rad=null; musicaRadio(+nome.slice(5),0); rad.prox=0; rad.g.gain.value=0.3; musicaRadio(+nome.slice(5),seg); rad=null; }
+  else if(nome==='balada'){ bal=null; musicaBalada(0,true,0); bal.passo=512; bal.prox=0; bal.g.gain.value=0.34; musicaBalada(0,true,seg); bal=null; }
   else if(nome==='batida') somBatida(15); else if(nome==='explosao') somExplosao(); else if(nome==='pancada') somPancada(); else somSirene(30);
   const buf=await off.startRendering(); [ctx,mestre,ruido,sirene]=real;
   const d=buf.getChannelData(0); let pico=0; for(const v of d) pico=Math.max(pico,Math.abs(v));
@@ -214,13 +215,13 @@ export function musicaLoja(tipo){
 // baixo com "sidechain", acordes de serra e um refrão de lead. Ciclo de 64 compassos: intro → sobe → drop → pausa.
 // dist = metros até a porta (some aos 90 m); dentro = sem abafar.
 const BAL={ bpm:124, prog:[[57,60,64],[53,57,60],[55,59,62],[52,55,59]], hook:[76,0,74,72,0,72,74,76, 0,79,0,76,74,0,72,0] };   // Am · F · G · Em
-let bal=null;
+let bal=null, saidaMus=null;                                                            // saidaMus: filtro de saída (balada ou rádio do carro)
 function batida(t,f0,f1,dur,vol){ const o=ctx.createOscillator(), g=ctx.createGain(); o.frequency.setValueAtTime(f0,t); o.frequency.exponentialRampToValueAtTime(f1,t+dur*0.6);
-  g.gain.setValueAtTime(vol,t); g.gain.exponentialRampToValueAtTime(0.0001,t+dur); o.connect(g).connect(bal.f); o.start(t); o.stop(t+dur+0.02); }
+  g.gain.setValueAtTime(vol,t); g.gain.exponentialRampToValueAtTime(0.0001,t+dur); o.connect(g).connect(saidaMus||bal.f); o.start(t); o.stop(t+dur+0.02); }
 function chiado(t,tipo,freq,dur,vol){ const s=ctx.createBufferSource(); s.buffer=ruido; const f=ctx.createBiquadFilter(); f.type=tipo; f.frequency.value=freq; f.Q.value=tipo==='bandpass'?1.2:0.7;
-  const g=ctx.createGain(); g.gain.setValueAtTime(vol,t); g.gain.exponentialRampToValueAtTime(0.0001,t+dur); s.connect(f).connect(g).connect(bal.f); s.start(t,Math.random()*1.5); s.stop(t+dur+0.02); }
+  const g=ctx.createGain(); g.gain.setValueAtTime(vol,t); g.gain.exponentialRampToValueAtTime(0.0001,t+dur); s.connect(f).connect(g).connect(saidaMus||bal.f); s.start(t,Math.random()*1.5); s.stop(t+dur+0.02); }
 function serra(t,m,dur,vol,ataque=0.01,tipo='sawtooth',detune=0){ const o=ctx.createOscillator(); o.type=tipo; o.frequency.value=hz(m); o.detune.value=detune; const g=ctx.createGain();
-  g.gain.setValueAtTime(0.0001,t); g.gain.linearRampToValueAtTime(vol,t+ataque); g.gain.setValueAtTime(vol,t+dur*0.7); g.gain.exponentialRampToValueAtTime(0.0001,t+dur); o.connect(g).connect(bal.f); o.start(t); o.stop(t+dur+0.05); }
+  g.gain.setValueAtTime(0.0001,t); g.gain.linearRampToValueAtTime(vol,t+ataque); g.gain.setValueAtTime(vol,t+dur*0.7); g.gain.exponentialRampToValueAtTime(0.0001,t+dur); o.connect(g).connect(saidaMus||bal.f); o.start(t); o.stop(t+dur+0.05); }
 export function musicaBalada(dist, dentro, adiante=0.3){
   if(!ctx||(ctx.state!=='running'&&!(ctx instanceof OfflineAudioContext))) return;
   if(!bal){ bal={ g:ctx.createGain(), f:ctx.createBiquadFilter(), prox:0, passo:0 }; bal.g.gain.value=0; bal.f.type='lowpass'; bal.f.frequency.value=800; bal.f.connect(bal.g).connect(mestre); }
@@ -229,6 +230,7 @@ export function musicaBalada(dist, dentro, adiante=0.3){
   bal.g.gain.setTargetAtTime(vol,t,0.4);
   bal.f.frequency.setTargetAtTime(dentro?9000:Math.max(350,1400-dist*12),t,0.3);           // de fora só passa o grave (som abafado pela parede)
   if(longe){ bal.prox=0; return; }
+  saidaMus=bal.f;
   const sh=60/BAL.bpm/4;                                                                 // semicolcheia
   if(bal.prox<t) bal.prox=t+0.05;
   while(bal.prox<t+adiante){ const s=bal.passo, tt=bal.prox, bat=s%16, comp=Math.floor(s/16), parte=Math.floor(comp/16)%4, ac=BAL.prog[comp%4];
@@ -260,3 +262,60 @@ export function buzinar(liga, grave=false){
 export function somBuzinaTransito(dist){
   if(!ctx||ctx.state!=='running') return; const v=0.14*Math.max(0,1-dist/60); if(v<0.01) return;
   const t=ctx.currentTime; buzinaLonge(t,v); buzinaLonge(t+0.42+Math.random()*0.1,v); }
+
+// ───────── rádio do carro (28/11, pedido do Maicon) ─────────
+// Quatro rádios de mentira, cada uma com música própria gerada na hora, no mesmo esquema da balada
+// (agenda as notas um pouquinho adiante, em semicolcheias). Sai por um filtro de "alto-falante de carro".
+// radio.js escolhe a estação (R no carro) e chama musicaRadio(i) todo quadro; i=null desliga devagar.
+export const RADIOS=[
+  { nome:'Paiol FM 97,3', bpm:92,  prog:[[55,59,62],[50,54,57],[52,55,59],[48,52,55]], hook:[74,0,74,76,74,0,71,0, 72,0,71,69,67,0,0,0] },   // sertanejo · G D Em C
+  { nome:'Vaneirão 104',  bpm:140, prog:[[60,64,67],[65,69,72],[67,71,74],[60,64,67]], hook:[72,74,76,77,79,77,76,74, 72,76,79,76,74,71,72,0] }, // vaneira · C F G C
+  { nome:'Estradeira Rock 89', bpm:128, prog:[[52,59,64],[48,55,60],[55,62,67],[50,57,62]], hook:[76,0,79,0,81,79,76,0, 74,0,76,74,71,0,0,0] }, // rock · Em C G D (quinta)
+  { nome:'Batidão da Vila 150', bpm:130, prog:[[57,60,64],[57,60,64],[53,57,60],[55,59,62]], hook:[69,0,0,72,0,0,74,0, 72,0,69,0,67,0,69,0] }, // funk · Am Am F G
+];
+let rad=null;
+export function musicaRadio(i, adiante=0.3){
+  if(!ctx||(ctx.state!=='running'&&!(ctx instanceof OfflineAudioContext))) return;
+  if(!rad){ rad={ g:ctx.createGain(), f:ctx.createBiquadFilter(), hp:ctx.createBiquadFilter(), prox:0, passo:0, est:null };
+    rad.g.gain.value=0; rad.f.type='lowpass'; rad.f.frequency.value=5200; rad.hp.type='highpass'; rad.hp.frequency.value=110;
+    rad.f.connect(rad.hp).connect(rad.g).connect(mestre); }
+  const t=ctx.currentTime;
+  if(i==null||!RADIOS[i]){ rad.g.gain.setTargetAtTime(0,t,0.25); rad.prox=0; rad.est=null; return; }
+  if(rad.est!==i){ rad.est=i; rad.passo=0; rad.prox=t+0.3; saidaMus=rad.f; chiado(t,'bandpass',2500,0.28,0.25); }   // trocou: chiado de sintonia
+  rad.g.gain.setTargetAtTime(0.3,t,0.3);
+  const R=RADIOS[i], sh=60/R.bpm/4;
+  if(rad.prox<t) rad.prox=t+0.05;
+  saidaMus=rad.f;
+  while(rad.prox<t+adiante){ const s=rad.passo, tt=rad.prox, b=s%16, comp=Math.floor(s/16), ac=R.prog[comp%4], parte=Math.floor(comp/8)%2, refrao=parte===1;
+    if(i===0){            // sertanejo: bumbo e caixa no 2/4, violão em arpejo, baixo alternado, sanfona no refrão
+      if(b===0||b===8||(refrao&&b===14)) batida(tt,120,50,0.25,0.7);
+      if(b===4||b===12) chiado(tt,'bandpass',1900,0.12,0.38);
+      if(b%2===1) chiado(tt,'highpass',7000,0.04,0.08);
+      if(b===0||b===8) serra(tt,ac[b?2:0]-24,sh*3.5,0.2,0.01,'triangle');
+      if(b%2===0) serra(tt,ac[[0,1,2,1,0,2,1,2][(b/2)%8]]+12,sh*2.2,0.07,0.003,'triangle');
+      if(refrao&&s%2===0){ const n=R.hook[(s/2)%16]; if(n) for(const d of [-6,6]) serra(tt,n,sh*1.9,0.035,0.02,'square',d); }
+    } else if(i===1){     // vaneira: baixo "um-pá" e acordeão nos contratempos, solo corrido
+      if(b%8===0) batida(tt,110,50,0.2,0.6);
+      if(b%4===0) serra(tt,ac[(b%8)?2:0]-24,sh*1.8,0.2,0.005,'triangle');
+      if(b%4===2) for(const n of ac) serra(tt,n,sh*1.3,0.04,0.005,'square',4);
+      if(b%4===2) chiado(tt,'highpass',6000,0.05,0.12);
+      if(refrao){ const n=R.hook[s%16]; if(n) for(const d of [-7,7]) serra(tt,n,sh*0.95,0.03,0.004,'square',d); }
+      else if(b===0) for(const n of ac) serra(tt,n+12,sh*12,0.02,0.15,'square',3);
+    } else if(i===2){     // rock: bumbo/caixa, chimbal, guitarra em quinta abafada, solo no refrão
+      if(b===0||b===6||b===8||(refrao&&b===10)) batida(tt,140,45,0.28,0.85);
+      if(b===4||b===12){ chiado(tt,'bandpass',1600,0.18,0.5); chiado(tt,'highpass',3000,0.1,0.15); }
+      if(b%2===0) chiado(tt,'highpass',9000,0.05,0.13);
+      if(b%2===0) for(const n of [ac[0]-12,ac[1]-12]) for(const d of [-12,12]) serra(tt,n,sh*(refrao?1.9:1.1),0.045,0.004,'sawtooth',d);
+      if(b%4===0) serra(tt,ac[0]-24,sh*1.8,0.16,0.005,'sawtooth');
+      if(refrao&&s%2===0){ const n=R.hook[(s/2)%16]; if(n) serra(tt,n,sh*1.9,0.05,0.01,'sawtooth',5); }
+    } else {              // funk: tamborzão, 808 que desliza, sintetizador no refrão
+      if([0,3,7,10].includes(b)) batida(tt,160,42,0.3,0.9);
+      if([6,11,14].includes(b)) batida(tt,260,140,0.12,0.35);
+      if(b===4||b===12) chiado(tt,'bandpass',1400,0.14,0.5);
+      if(b%2===1) chiado(tt,'highpass',9000,0.025,0.08);
+      if(b===0||b===10) batida(tt,hz(ac[0]-24)*1.5,hz(ac[0]-24),sh*5,0.45);
+      if(refrao&&s%2===0){ const n=R.hook[(s/2)%16]; if(n) serra(tt,n,sh*1.5,0.05,0.005,'square'); }
+      else if(b===0&&comp%2===0) for(const n of ac) serra(tt,n+12,sh*4,0.03,0.01,'sawtooth',8);
+    }
+    rad.passo++; rad.prox+=sh; }
+}

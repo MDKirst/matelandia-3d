@@ -1,5 +1,6 @@
 // Câmera frontal e "sensação de moto" do Couro & Asfalto (25/11, pedido do Maicon).
 //  · R (ou botão 🎥) alterna: câmera atrás ↔ frontal (olhos do piloto na moto e a pé; para-choque no carro)
+//    28/11: dentro do carro o R troca a rádio (radio.js), então ali a câmera frontal fica no T
 //  · na moto a câmera inclina junto na curva e treme de leve com a velocidade (como no Couro & Asfalto)
 // main.js chama cameraFrontal(dt) logo depois de posicionar a câmera de sempre.
 import { camera, $ } from './cena.js';
@@ -13,9 +14,10 @@ const digitando=()=>{ const a=document.activeElement; return a&&(a.tagName==='IN
 export function alternarCamera(){
   frontal=!frontal;
   if(!frontal){ const D=veic.dirigindo; jogador.visible=!D||!!D.tipo.moto; }
-  const a=$('aviso'); if(a){ a.textContent=frontal?'🎥 Câmera frontal (R volta)':'🎥 Câmera atrás'; a.style.opacity=1; setTimeout(()=>a.style.opacity=0,1800); }
+  const a=$('aviso'); if(a){ a.textContent=frontal?`🎥 Câmera frontal (${noCarro()?'T':'R'} volta)`:'🎥 Câmera atrás'; a.style.opacity=1; setTimeout(()=>a.style.opacity=0,1800); }
 }
-addEventListener('keydown',e=>{ if(e.code==='KeyR'&&!e.repeat&&!digitando()) alternarCamera(); });
+const noCarro=()=>{ const D=veic.dirigindo; return !!D&&!D.tipo.moto&&!D.montaria; };
+addEventListener('keydown',e=>{ if(e.repeat||digitando()) return; if((e.code==='KeyR'&&!noCarro())||(e.code==='KeyT'&&noCarro())) alternarCamera(); });
 // botão no celular, junto dos outros botões do canto
 { const b=document.createElement('button'); b.id='camBtn'; b.textContent='🎥'; b.title='Câmera frontal (R)';
   b.style.cssText='position:fixed;right:12px;top:50%;z-index:6;width:44px;height:44px;border-radius:50%;border:1px solid #475569;background:rgba(15,23,42,.75);color:#fff;font-size:20px;display:none';

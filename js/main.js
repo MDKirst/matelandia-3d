@@ -62,6 +62,7 @@ import * as veic from './veiculos.js';
 import { iniciarTransito, atualizarTransito, posicoesTransito, carros, buzinaJogador, quandoTransitoBuzinar } from './transito.js';
 import { efeitosVelocidade } from './velocidade.js';
 import { cameraFrontal } from './camfrontal.js';
+import { tocarRadio, nomeRadio } from './radio.js';
 
 // borda visível do mundo
 { const m=new THREE.MeshBasicMaterial({color:0xF97316,transparent:true,opacity:.18,side:THREE.DoubleSide,depthWrite:false}), H=45;
@@ -225,7 +226,7 @@ function aoVolante(dt){
   // câmera vem para trás do veículo quando ele anda (parado, dá para olhar em volta)
   if(Math.abs(c.v)>0.6){ let d=c.h-cam.yaw; d=Math.atan2(Math.sin(d),Math.cos(d)); cam.yaw+=d*Math.min(1,dt*2.5); }
   cam.dist+= (c.tipo.cam-cam.dist)*Math.min(1,dt*3);
-  const s=document.createElement('small'); s.textContent=' km/h · '+c.tipo.nome+(c.quebrado?' · QUEBRADO':c.dano>0?` · motor ${Math.round(100-c.dano)}%`:'')+(veic.reforco.turbo>0?' · 🚀 turbo':'');
+  const s=document.createElement('small'); s.textContent=' km/h · '+c.tipo.nome+(c.quebrado?' · QUEBRADO':c.dano>0?` · motor ${Math.round(100-c.dano)}%`:'')+(veic.reforco.turbo>0?' · 🚀 turbo':'')+(nomeRadio()?' · 📻 '+nomeRadio():'');
   $('velo').replaceChildren(String(Math.round(Math.abs(c.v)*3.6)), s);
   if(Math.abs(c.v)*3.6>100) conquista('veloz');
   efeitosVelocidade(dt,c,(acel<0&&c.v>1)||!!tecla.Space||toque.freio,giro);   // FOV, vento, tremida e fumaça de pneu
@@ -371,6 +372,7 @@ function quadro(){
         if(alvo){ rumo=Math.atan2(alvo.x-p.x,alvo.z-p.z); if(a==='cumprimentar') gesto=2.2; interagir(a,p.x,p.z); if(a==='conversar') contar('papo',10); } } }
     if(pedido.golpe){ const g=pedido.golpe==='soco'&&av.arma?'tiro':pedido.golpe; pedido.golpe=null; if(!veic.dirigindo) golpear(g); }   // quem tem arma (Ricardo) atira no J
     atualizarLuta(dt, acertar); atualizarTiros(dt);
+    tocarRadio();
     if(veic.dirigindo) aoVolante(dt); else { buzinar(false); buzinaJogador.ativa=false; jogador.visible=true; aPe(dt); } }
   const p=jogador.position;
 
