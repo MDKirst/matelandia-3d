@@ -7,7 +7,7 @@ const mm=$('mini').getContext('2d'); const MMS=380, ESC=0.75; // px por metro
 // rumo: direção da seta do jogador (0 = +Z, sul). veiculos: [{x,z,h,comp,larg}] estacionados;
 // transito: [[x,z],...]
 // alvo: [x,z] da entrega (fica na borda do mapa se estiver longe)
-// jogadores: [[x,z]] dos outros jogadores online (pontos azuis)
+// jogadores: [[x,z,nome,cor]] dos outros jogadores online (bolinha na cor dele + nome; na borda se longe)
 // terrenos: { meus, outros, livres } — os seus em laranja (com 🏠 na borda se longe), dos outros em cinza, à venda em verde
 export function minimapa(px,pz,rumo,veiculos=[],transito=[],alvo=null,jogadores=[],terrenos=null,rota=null){
   const alc=MMS/2/ESC;
@@ -37,9 +37,17 @@ export function minimapa(px,pz,rumo,veiculos=[],transito=[],alvo=null,jogadores=
   for(const [x,z] of transito){ mm.beginPath(); mm.arc(x,z,3.2,0,Math.PI*2); mm.fill(); }
   mm.fillStyle='#38bdf8'; mm.strokeStyle='#0c4a6e'; mm.lineWidth=1.5;
   for(const v of veiculos){ mm.save(); mm.translate(v.x,v.z); mm.rotate(-v.h); mm.fillRect(-v.larg/2-1,-v.comp/2-1,v.larg+2,v.comp+2); mm.strokeRect(-v.larg/2-1,-v.comp/2-1,v.larg+2,v.comp+2); mm.restore(); }
-  mm.fillStyle='#22d3ee'; mm.strokeStyle='#083344'; mm.lineWidth=2;
-  for(const [x,z] of jogadores){ mm.beginPath(); mm.arc(x,z,5.5,0,Math.PI*2); mm.fill(); mm.stroke(); }
   mm.restore();
+  // outros jogadores: na cor de cada um, com o nome; longe = na borda, com a distância
+  mm.font='bold 15px system-ui'; mm.textAlign='center'; mm.textBaseline='middle';
+  for(const [x,z,nome,cor] of jogadores){ let dx=(x-px)*ESC, dz=(z-pz)*ESC; const d=Math.hypot(dx,dz), lim=MMS/2-14, longe=d>lim;
+    if(longe){ dx*=lim/d; dz*=lim/d; }
+    const sx=MMS/2+dx, sy=MMS/2+dz;
+    mm.fillStyle=cor||'#22d3ee'; mm.strokeStyle='#0b1220'; mm.lineWidth=3; mm.beginPath(); mm.arc(sx,sy,longe?7:8,0,Math.PI*2); mm.fill(); mm.stroke();
+    const txt=(nome||'Jogador')+(longe?` · ${Math.round(d/ESC)>=1000?(d/ESC/1000).toFixed(1).replace('.',',')+' km':Math.round(d/ESC)+' m'}`:'');
+    const ty=sy+(sy>MMS-40?-20:20), tx=Math.max(60,Math.min(MMS-60,sx));
+    mm.lineWidth=4; mm.strokeText(txt,tx,ty); mm.fillText(txt,tx,ty); }
+  mm.textBaseline='alphabetic';
   // ícone em cada terreno seu (na borda do mapa quando longe): 🏡 casa, 🏠 casa de aluguel, 🏘️ kitnet, o do comércio, 📍 vazio (21/11)
   const marca=(x,z,ic)=>{ let dx=(x-px)*ESC, dz=(z-pz)*ESC; const d=Math.hypot(dx,dz), lim=MMS/2-18; if(d>lim){ dx*=lim/d; dz*=lim/d; }
     mm.fillStyle='#F97316'; mm.strokeStyle='#111'; mm.lineWidth=3; mm.beginPath(); mm.arc(MMS/2+dx,MMS/2+dz,13,0,Math.PI*2); mm.fill(); mm.stroke();

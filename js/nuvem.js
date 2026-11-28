@@ -131,6 +131,22 @@ export async function comprarCasaNuvem(id, nome){
 export async function lerJogador(){ if(!nuvem.ok) return null; try{ return (await F.get(ref('jogadores/'+nuvem.uid))).val(); }catch(e){ console.warn('lerJogador',e); return null; } }
 export function gravarJogador(d){ if(!nuvem.ok) return; F.set(ref('jogadores/'+nuvem.uid),d).catch(e=>console.warn('gravarJogador',e)); }
 
+// presença online (reserva do WebRTC): online/{sala}/{uid} = { n,p,x,z,r,a,vt,vh,e,c,t }, ~1×/s.
+// Quando a conexão direta entre navegadores falha (rede da escola, 4G), os jogadores ainda se veem por aqui.
+// Sai sozinho ao fechar a aba (onDisconnect).
+let pres=null;
+export async function entrarPresenca(sala, cb){
+  if(!await conectarNuvem()) return false; sairPresenca();
+  const r=ref('online/'+sala), eu=ref(`online/${sala}/${nuvem.uid}`);
+  pres={ eu, subs:[] };
+  try{ await F.onDisconnect(eu).remove(); }catch(e){ console.warn('presença',e); }
+  const ok=s=>cb(s.key,s.val()), erro=e=>console.warn('presença',e);
+  pres.subs.push(F.onChildAdded(r,ok,erro), F.onChildChanged(r,ok,erro), F.onChildRemoved(r,s=>cb(s.key,null),erro));
+  return true;
+}
+export function gravarPresenca(d){ if(pres&&nuvem.ok) F.set(pres.eu,{ ...d, t:F.serverTimestamp() }).catch(()=>{}); }
+export function sairPresenca(){ if(!pres) return; for(const f of pres.subs) try{ f(); }catch(e){} F.remove(pres.eu).catch(()=>{}); try{ F.onDisconnect(pres.eu).cancel(); }catch(e){} pres=null; }
+
 // Personagem próprio (20/11): o aluno monta o personagem na Oficina (oficina.html) e sobe o GLB.
 // personagens/{uid} = { nome, partes, tam, t, status:'pendente'|'aprovado'|'recusado' } (todos leem)
 // personagensArq/{uid}/{0..7} = pedaços do GLB em base64 (≤ 600 mil caracteres cada).

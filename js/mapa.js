@@ -32,14 +32,17 @@ function rota(de,para){
 
 /* ───────── GPS ───────── */
 export const gps={ destino:null, nome:'', rota:null, t:0 };
-export function marcarDestino(x,z,nome,px,pz){ gps.destino=[x,z]; gps.nome=nome||'Destino'; gps.rota=rota([px,pz],[x,z]); gps.t=0; }
-export function limparGPS(){ gps.destino=null; gps.rota=null; $('gps').style.display='none'; }
+export function marcarDestino(x,z,nome,px,pz){ gps.jogador=null; gps.destino=[x,z]; gps.nome=nome||'Destino'; gps.rota=rota([px,pz],[x,z]); gps.t=0; }
+export function limparGPS(){ gps.jogador=null; gps.destino=null; gps.rota=null; $('gps').style.display='none'; }
 const distSeg=(x,z,a,b)=>{ const vx=b[0]-a[0], vz=b[1]-a[1]; let t=((x-a[0])*vx+(z-a[1])*vz)/(vx*vx+vz*vz||1); t=Math.max(0,Math.min(1,t)); return Math.hypot(x-a[0]-vx*t,z-a[1]-vz*t); };
 // a cada quadro (barato); refaz a rota se saiu do caminho
 export function atualizarGPS(dt,px,pz,camX,camZ,avisar){
   if(!gps.destino){ $('gps').style.display='none'; return; }
+  if(gps.jogador){ const j=(dados().jogadores||[]).find(q=>q[2]===gps.jogador);         // indo até um jogador: o destino anda com ele
+    if(!j){ avisar?.(`📍 ${gps.jogador} saiu do online`); limparGPS(); return; }
+    if(Math.hypot(j[0]-gps.destino[0],j[1]-gps.destino[1])>25){ gps.destino=[j[0],j[1]]; gps.t=0; gps.rota=null; } else gps.destino=[j[0],j[1]]; }
   const [dx,dz]=gps.destino, falta=Math.hypot(dx-px,dz-pz);
-  if(falta<14){ avisar?.(`📍 Você chegou: ${gps.nome}`); limparGPS(); return; }
+  if(falta<(gps.jogador?8:14)){ avisar?.(gps.jogador?`👋 Você encontrou ${gps.jogador}!`:`📍 Você chegou: ${gps.nome}`); limparGPS(); return; }
   gps.t-=dt;
   if(gps.t<=0){ gps.t=1;
     const R=gps.rota; let md=1e9, i0=0; if(R) for(let i=0;i<R.length-1;i++){ const d=distSeg(px,pz,R[i],R[i+1]); if(d<md){ md=d; i0=i; } }
@@ -58,7 +61,7 @@ export function atualizarGPS(dt,px,pz,camX,camZ,avisar){
 /* ───────── mapa grande ───────── */
 const cv=$('mapaCv'), k=cv.getContext('2d');
 const vista={ cx:0, cz:0, esc:0.35 };       // centro (m) e pixels por metro
-let dados=()=>({ jogador:[0,0], rumo:0, pontos:[], terrenos:null, casas:null });
+let dados=()=>({ jogador:[0,0], rumo:0, pontos:[], terrenos:null, casas:null, jogadores:[] });
 export function fonteMapa(f){ dados=f; }
 let arrasto=null, moveu=false;
 function tamanho(){ const r=cv.getBoundingClientRect(), dpr=Math.min(devicePixelRatio,2); cv.width=Math.round(r.width*dpr); cv.height=Math.round(r.height*dpr); return dpr; }
@@ -91,6 +94,11 @@ export function desenharMapa(){
     k.fillStyle='rgba(15,23,42,.85)'; k.beginPath(); k.arc(sx,sy,11*dpr,0,7); k.fill(); k.font=`${13*dpr}px system-ui`; k.fillText(p.ic,sx,sy+1*dpr); }
   if(gps.destino){ const [sx,sy]=tela(gps.destino[0],gps.destino[1],dpr); k.fillStyle='#a855f7'; k.strokeStyle='#fff'; k.lineWidth=2.5*dpr;
     k.beginPath(); k.moveTo(sx,sy); k.arc(sx,sy-18*dpr,10*dpr,Math.PI*0.8,Math.PI*2.2); k.closePath(); k.fill(); k.stroke(); }
+  // outros jogadores online: bolinha na cor dele + nome
+  k.font=`800 ${13*dpr}px system-ui`;
+  for(const [x,z,nome,cor] of d.jogadores||[]){ const [sx,sy]=tela(x,z,dpr); if(sx<-40||sy<-40||sx>W+40||sy>H+40) continue;
+    k.fillStyle=cor; k.strokeStyle='#0b1220'; k.lineWidth=3*dpr; k.beginPath(); k.arc(sx,sy,8*dpr,0,7); k.fill(); k.stroke();
+    k.lineWidth=4*dpr; k.strokeText(nome,sx,sy-17*dpr); k.fillText(nome,sx,sy-17*dpr); }
   // jogador
   { const [sx,sy]=tela(d.jogador[0],d.jogador[1],dpr); k.save(); k.translate(sx,sy); k.rotate(-d.rumo); k.fillStyle='#F97316'; k.strokeStyle='#111'; k.lineWidth=2.5*dpr;
     k.beginPath(); k.moveTo(0,14*dpr); k.lineTo(9*dpr,-10*dpr); k.lineTo(0,-4*dpr); k.lineTo(-9*dpr,-10*dpr); k.closePath(); k.fill(); k.stroke(); k.restore(); }
@@ -126,4 +134,9 @@ function montarAtalhos(){
     if(!lista.length) continue; const m=lista.reduce((a,b)=>Math.hypot(a.x-px,a.z-pz)<Math.hypot(b.x-px,b.z-pz)?a:b);
     const b=document.createElement('button'); b.className='sec'; b.textContent=`${ic} ${nome}`;
     b.onclick=()=>{ marcarDestino(m.x,m.z,m.nome||nome,px,pz); vista.cx=(px+m.x)/2; vista.cz=(pz+m.z)/2; desenharMapa(); }; el.append(b); }
+  // um botão por jogador online: o GPS leva até onde ele está agora
+  for(const [x,z,nome,cor] of d.jogadores||[]){
+    const b=document.createElement('button'); b.className='sec'; b.style.borderColor=cor; b.style.color=cor; b.textContent=`👤 ${nome}`;
+    b.title='Levar o GPS até este jogador';
+    b.onclick=()=>{ const j=(dados().jogadores||[]).find(q=>q[2]===nome)||[x,z]; marcarDestino(j[0],j[1],nome,px,pz); gps.jogador=nome; vista.cx=(px+j[0])/2; vista.cz=(pz+j[1])/2; desenharMapa(); }; el.append(b); }
 }

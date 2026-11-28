@@ -257,7 +257,7 @@ fonteMapa(()=>{ const pts=[...pontosNegocios(),...pontosEspeciais()];
   for(const l of lugaresCache){ const t=(l.cat||'')+' '+l.n; const tipo=/hospital/i.test(t)?'hospital':/police|pol[ií]cia|\bPM\b/i.test(t)?'policia':null; if(!tipo) continue;
     const [x,z]=toXZ(l.lat,l.lon); pts.push({x,z,ic:tipo==='hospital'?'🏥':'🚔',nome:l.n,tipo}); }
   for(const c of todasCasas) if(c.dono&&c.dono===nuvem.uid) pts.push({x:(c.porta||[c.cx,c.cz])[0],z:(c.porta||[c.cx,c.cz])[1],ic:'🏡',nome:'Minha casa',tipo:'minhaCasa'});
-  return { jogador:[jogador.position.x,jogador.position.z], rumo, pontos:pts, terrenos:terrenosNoMapa(), casas:casasNoMapa() }; });
+  return { jogador:[jogador.position.x,jogador.position.z], rumo, pontos:pts, terrenos:terrenosNoMapa(), casas:casasNoMapa(), jogadores:posicoesJogadores() }; });
 // desmaiou: acorda no hospital mais perto e paga a conta (como no GTA)
 quandoAcordar(()=>{
   if(veic.dirigindo||casa.dentro) return;

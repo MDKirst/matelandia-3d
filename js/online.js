@@ -13,7 +13,11 @@ import { acoesDeGolpe, velocidadeGolpe } from './avatar.js';
 import { ALCANCE, naMira, desenharTiro, bocaDaArma } from './tiro.js';
 import { somTiro } from './som.js';
 import { lerPersonagemInfo, baixarPersonagem, hashDe } from './nuvem.js';
-import { nuvem, ADMINS } from './nuvem.js';
+import { nuvem, ADMINS, entrarPresenca, gravarPresenca, sairPresenca } from './nuvem.js';
+
+// cor de cada jogador (a mesma no nome sobre a cabeça, no minimapa e no mapa grande). Laranja = você.
+const CORES=['#22d3ee','#a3e635','#f472b6','#facc15','#c084fc','#60a5fa','#34d399','#fb7185','#e2e8f0','#2dd4bf'];
+const corDe=k=>{ let h=0; for(const c of String(k)) h=(h*31+c.charCodeAt(0))>>>0; return CORES[h%CORES.length]; };
 
 const TRYSTERO='https://cdn.jsdelivr.net/npm/trystero@0.26.0/+esm';
 // ?sala=nome no link = sala particular (grupo de amigos ou teste), separada da sala pública
@@ -31,7 +35,7 @@ export const online={ ativo:false, sala:null, envio:null, outros:new Map(), eu:n
 let arquivos={}, tEnvio=0;
 
 export async function entrarOnline(nome, personagem){
-  online.eu={ n:limparNome(nome), p:personagem, u:personagem==='maicon'?nuvem.uid:null };   // u: só o Maicon manda o id (os outros conferem)
+  online.eu={ n:limparNome(nome), p:personagem };
   if(online.ativo||online.entrando){ return; }
   online.entrando=true; const tentativa=++online.tentativa;
   let sala=null;
@@ -58,37 +62,63 @@ export async function entrarOnline(nome, personagem){
     sala.onPeerJoin=()=>{ tEnvio=1; hud(); };                         // manda o estado já para quem chegou
     sala.onPeerLeave=id=>{ remover(id); hud(); };
     hud();
-  }catch(e){ if(sala&&!online.ativo){ try{ sala.leave(); }catch(_){} } console.warn('online indisponível',e); $('online').textContent='🌐 online indisponível'; }
+  }catch(e){ if(sala&&!online.ativo){ try{ sala.leave(); }catch(_){} } console.warn('online: conexão direta indisponível',e); online.sala=null; online.envio=null; }
   finally{ online.entrando=false; }
+  if(tentativa!==online.tentativa) return;
+  // reserva pelo Firebase: mesmo sem conexão direta, todos da sala aparecem (posição ~1×/s)
+  online.salaId=`${SALA}-${online.num||1}`;
+  if(await entrarPresenca(online.salaId,presenca)&&tentativa===online.tentativa){ online.pres=true; online.ativo=true; tPres=1; hud(); }
+  else if(!online.ativo) $('online').textContent='🌐 online indisponível';
 }
-export function sairOnline(){ online.tentativa++; if(online.sala){ try{ online.sala.leave(); }catch(e){} } online.ativo=false; online.sala=null; online.fala=null; online.pancada=null; fecharChat(); $('chatBtn').style.display='none'; $('chat').style.display='none'; for(const id of [...online.outros.keys()]) remover(id); hud(); }
+// alguém da sala mudou no Firebase. Se a conexão direta com ele funciona, ela manda (é mais rápida)
+let tPres=0;
+const direto=uid=>[...online.outros.values()].find(o=>!o.fb&&o.uid===uid&&performance.now()-o.visto<4000);
+function presenca(uid,d){
+  if(uid===nuvem.uid) return;
+  const id='fb:'+uid;
+  if(!d){ remover(id); hud(); return; }
+  if(typeof d.t==='number'&&Date.now()-d.t>90000) return;                 // registro esquecido (aba fechada sem avisar)
+  if(direto(uid)){ remover(id); return; }
+  for(const o of [...online.outros.values()]) if(!o.fb&&o.uid===uid) remover(o.id);   // conexão direta caiu: tira a cópia parada
+  receber(id,{...d,u:uid},true);
+}
+export function sairOnline(){ online.tentativa++; sairPresenca(); online.pres=false; if(online.sala){ try{ online.sala.leave(); }catch(e){} } online.ativo=false; online.sala=null; online.fala=null; online.pancada=null; fecharChat(); $('chatBtn').style.display='none'; $('chat').style.display='none'; for(const id of [...online.outros.keys()]) remover(id); hud(); }
 function hud(){ const n=online.outros.size; $('online').textContent=online.ativo?`🌐 ${PARTICULAR?'sala '+PARTICULAR+(online.num>1?' '+online.num:''):'sala '+(online.num||1)} · ${n?n+(n>1?' jogadores':' jogador'):'ninguém por perto ainda'}`:''; }
 
 // meu estado (chamado todo quadro pelo main): x,z,r (rumo), a (animação), vt (veículo) e vh (rumo do veículo)
 export function enviarEstado(dt, s){
-  if(!online.ativo||!online.envio) return;
-  tEnvio+=dt; if(tEnvio<0.1) return; tEnvio=0;
+  if(!online.ativo) return;
   const r=v=>Math.round(v*100)/100;
-  try{ online.envio.send({ n:online.eu.n, p:online.eu.p, u:online.eu.u||undefined, x:r(s.x), z:r(s.z), r:r(s.r), a:s.a, vt:s.vt||null, vh:s.vh!=null?r(s.vh):null, e:Math.round(s.e??100), c:s.c?1:0, g:s.g||null }); }catch(e){}
+  if(online.pres){ tPres+=dt; if(tPres>=1){ tPres=0;
+    const d={ n:online.eu.n, p:online.eu.p, x:r(s.x), z:r(s.z), r:r(s.r), a:String(s.a||'parado').slice(0,10), e:Math.round(s.e??100), c:s.c?1:0 };
+    if(s.vt){ d.vt=String(s.vt).slice(0,24); if(s.vh!=null) d.vh=r(s.vh); }
+    gravarPresenca(d); } }
+  if(!online.envio) return;
+  tEnvio+=dt; if(tEnvio<0.1) return; tEnvio=0;
+  try{ online.envio.send({ n:online.eu.n, p:online.eu.p, u:nuvem.uid||undefined, x:r(s.x), z:r(s.z), r:r(s.r), a:s.a, vt:s.vt||null, vh:s.vh!=null?r(s.vh):null, e:Math.round(s.e??100), c:s.c?1:0, g:s.g||null }); }catch(e){}
 }
 
 /* ───────── jogadores remotos ───────── */
 function carregar(url){ return arquivos[url]??=new Promise(ok=>loader.load(url,g=>ok(g),undefined,()=>ok(null))); }
-function etiqueta(nome){
+function etiqueta(nome,cor){
   const cv=document.createElement('canvas'); cv.width=256; cv.height=64; const k=cv.getContext('2d');
   k.fillStyle='rgba(12,14,18,.75)'; k.beginPath(); k.roundRect(4,8,248,48,14); k.fill();
-  k.fillStyle='#fcd34d'; k.font='800 30px system-ui,sans-serif'; k.textAlign='center'; k.textBaseline='middle'; k.fillText(nome,128,33);
+  k.strokeStyle=cor; k.lineWidth=4; k.stroke();
+  k.fillStyle=cor; k.font='800 30px system-ui,sans-serif'; k.textAlign='center'; k.textBaseline='middle'; k.fillText(nome,128,33);
   const t=new THREE.CanvasTexture(cv); t.colorSpace=THREE.SRGBColorSpace;
   const s=new THREE.Sprite(new THREE.SpriteMaterial({map:t,depthTest:false,transparent:true})); s.scale.set(2.2,0.55,1); s.renderOrder=21; return s;
 }
-async function receber(id,d){
-  if(!d||typeof d.x!=='number'||typeof d.z!=='number') return;
+async function receber(id,d,fb=false){
+  if(!d||typeof d.x!=='number'||typeof d.z!=='number'||!isFinite(d.x)||!isFinite(d.z)) return;
+  const uid=typeof d.u==='string'?d.u.slice(0,64):null;
+  if(!fb&&uid){ if(uid===nuvem.uid) return; if(online.outros.has('fb:'+uid)) remover('fb:'+uid); }   // a conexão direta chegou: sai a cópia do Firebase
   let o=online.outros.get(id);
-  if(!o){ o={ id, x:d.x, z:d.z, r:d.r||0, alvo:{...d}, visto:0, grupo:new THREE.Group(), boneco:null, veic:null, vt:null, mixer:null, acoes:{}, atual:null, nome:'' };
+  if(!o){ o={ id, fb, uid, cor:corDe(uid||id), x:d.x, z:d.z, r:d.r||0, alvo:{...d}, visto:0, grupo:new THREE.Group(), boneco:null, veic:null, vt:null, mixer:null, acoes:{}, atual:null, nome:'' };
     scene.add(o.grupo); online.outros.set(id,o); hud(); }
+  if(uid&&o.uid!==uid){ o.uid=uid; o.cor=corDe(uid); o.nome=''; }
   o.alvo=d; o.visto=performance.now();
   const nome=limparNome(d.n);
-  if(nome!==o.nome){ if(o.tag) o.grupo.remove(o.tag); o.tag=etiqueta(nome); o.grupo.add(o.tag); o.nome=nome; }
+  if(nome!==o.nome){ if(o.tag) o.grupo.remove(o.tag); o.tag=etiqueta(nome,o.cor); o.grupo.add(o.tag); o.nome=nome; }
   if(!o.barra){ o.barra=barraSprite(); o.grupo.add(o.barra); }
   pintarBarra(o.barra, typeof d.e==='number'?d.e:100);
   if(Array.isArray(d.g)&&d.g[0]!==o.gSeq){ if(o.gSeq!==undefined&&Object.hasOwn(DUR,d.g[1])){   /* só soco/chute/tiro: nome vindo da rede */ o.golpe={tipo:d.g[1],t:0}; if(d.g[1]==='tiro') o.atira=0.14; } o.gSeq=d.g[0]; }
@@ -135,7 +165,7 @@ export function atualizarOnline(dt){
   const agora=performance.now();
   for(const o of online.outros.values()){
     if(agora-o.visto>30000){ remover(o.id); hud(); continue; }   // aba em segundo plano manda pouco: 30 s de tolerância
-    const a=o.alvo, k=Math.min(1,dt*8);
+    const a=o.alvo, k=Math.min(1,dt*(o.fb?2.5:8));                 // pelo Firebase chega 1×/s: anda mais macio
     o.x+=(a.x-o.x)*k; o.z+=(a.z-o.z)*k;
     let dr=(a.r||0)-o.r; dr=Math.atan2(Math.sin(dr),Math.cos(dr)); o.r+=dr*k;
     o.grupo.position.set(o.x,0,o.z);
@@ -154,7 +184,8 @@ export function atualizarOnline(dt){
     if(o.balao){ o.balao.position.y=(o.vt?3.2:2.25)+0.75; if(agora>o.balaoFim){ o.grupo.remove(o.balao); o.balao=null; } }
   }
 }
-export const posicoesJogadores=()=>[...online.outros.values()].map(o=>[o.x,o.z]);
+// [x, z, nome, cor] de cada jogador da sala (minimapa, mapa grande e GPS até ele)
+export const posicoesJogadores=()=>[...online.outros.values()].map(o=>[o.x,o.z,o.nome||'Jogador',o.cor]);
 
 /* ───────── chat da sala ───────── */
 // Enter abre a caixa, Enter envia, Esc fecha. A fala aparece no histórico e num balão sobre o jogador.

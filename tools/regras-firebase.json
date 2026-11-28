@@ -148,6 +148,52 @@
         }
       }
     },
+    "online": {
+      "$sala": {
+        ".read": "auth != null",
+        ".validate": "$sala.matches(/^[a-z0-9-]{1,48}$/)",
+        "$uid": {
+          ".write": "auth != null && auth.uid === $uid",
+          ".validate": "newData.hasChildren(['n','p','x','z','t'])",
+          "n": {
+            ".validate": "newData.isString() && newData.val().length <= 16"
+          },
+          "p": {
+            ".validate": "newData.isString() && newData.val().length <= 32"
+          },
+          "a": {
+            ".validate": "newData.isString() && newData.val().length <= 10"
+          },
+          "vt": {
+            ".validate": "newData.isString() && newData.val().length <= 24"
+          },
+          "x": {
+            ".validate": "newData.isNumber() && newData.val() > -100000 && newData.val() < 100000"
+          },
+          "z": {
+            ".validate": "newData.isNumber() && newData.val() > -100000 && newData.val() < 100000"
+          },
+          "r": {
+            ".validate": "newData.isNumber() && newData.val() > -100000 && newData.val() < 100000"
+          },
+          "vh": {
+            ".validate": "newData.isNumber() && newData.val() > -100000 && newData.val() < 100000"
+          },
+          "e": {
+            ".validate": "newData.isNumber()"
+          },
+          "c": {
+            ".validate": "newData.isNumber()"
+          },
+          "t": {
+            ".validate": "newData.val() === now"
+          },
+          "$outro": {
+            ".validate": false
+          }
+        }
+      }
+    },
     "personagens": {
       ".read": true,
       "$uid": {
