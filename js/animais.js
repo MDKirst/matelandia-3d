@@ -174,8 +174,9 @@ export function desmontar(b){
   Object.assign(b,{ grupo:null, montado:false, cerca:null, modo:'parado', t:2, coice:3 });   // solto fora do terreno: passeia e some quando o jogador vai longe
 }
 // anda/galopa conforme a velocidade (m/s)
-export function animarMontaria(b,v,dt){
-  const a=Math.abs(v);
-  animar(b, a>5.5?'correr':a>0.4?'andar':'comer', a>5.5?Math.max(0.7,a/10):a>0.4?Math.max(0.6,a/1.6):1);
+// g = andadura (cavalgar.js): 0 parado, 1 passo, 2 trote (o andar acelerado), 3 galope. Montado ele não pasta.
+export function animarMontaria(b,v,dt,g){
+  const a=Math.abs(v); g??=a>5.5?3:a>0.4?1:0;
+  animar(b, g===3?'correr':g>0?'andar':'parado', g===3?Math.max(0.75,a/10.5):g===2?Math.max(1.6,a/1.9):g===1?Math.max(0.55,a/1.7):1);
   b.mixer.update(dt);
 }

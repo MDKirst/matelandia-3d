@@ -319,3 +319,29 @@ export function musicaRadio(i, adiante=0.3){
     }
     rad.passo++; rad.prox+=sh; }
 }
+
+// ───────── cavalo montado (28/11): cascos no ritmo da andadura e relincho ─────────
+// casco: estalo curto (ruído filtrado) com um baque grave por baixo
+function casco(t,vol){ const s=ctx.createBufferSource(); s.buffer=ruido; const f=filtro('bandpass',1500+Math.random()*700,1.6), g=ctx.createGain();
+  g.gain.setValueAtTime(vol,t); g.gain.exponentialRampToValueAtTime(0.0001,t+0.06); s.connect(f).connect(g).connect(mestre); s.start(t,Math.random()*1.5); s.stop(t+0.08);
+  const o=ctx.createOscillator(), g2=ctx.createGain(); o.frequency.setValueAtTime(140,t); o.frequency.exponentialRampToValueAtTime(60,t+0.07);
+  g2.gain.setValueAtTime(vol*0.9,t); g2.gain.exponentialRampToValueAtTime(0.0001,t+0.09); o.connect(g2).connect(mestre); o.start(t); o.stop(t+0.1); }
+// batidas de cada passada (fração da volta): passo = 4 patas espaçadas, trote = 2 (diagonais juntas), galope = 3 e um voo
+const BATIDAS={ 1:[0,0.25,0.5,0.75], 2:[0,0.5], 3:[0,0.11,0.22] };
+// g: andadura (1..3); fase0→fase1: quanto a passada andou neste quadro (radianos). Toca as batidas que caíram no meio.
+export function somCascos(g, fase0, fase1){
+  if(!ctx||ctx.state!=='running') return; const B=BATIDAS[g]; if(!B) return;
+  const a=fase0/(Math.PI*2), b=fase1/(Math.PI*2), vol=g===3?0.2:g===2?0.15:0.11;
+  for(let n=Math.floor(a);n<=Math.floor(b);n++) for(const k of B){ const x=n+k; if(x>a&&x<=b) casco(ctx.currentTime+0.01+Math.random()*0.015,vol); }
+}
+// relincho: duas serras que sobem, tremem (vibrato) e caem, com bufo no fim. forca 0..1+
+export function somRelincho(forca=1){
+  if(!ctx||ctx.state!=='running') return; const t=ctx.currentTime, d=0.8+0.4*Math.min(1,forca), v=0.13*Math.min(1.2,forca);
+  const f=filtro('bandpass',1300,1.1), g=ganho(); g.gain.setValueAtTime(0.0001,t); g.gain.linearRampToValueAtTime(v,t+0.06); g.gain.setValueAtTime(v,t+d*0.6); g.gain.exponentialRampToValueAtTime(0.0001,t+d);
+  f.connect(g).connect(mestre);
+  const lfo=ctx.createOscillator(), lg=ctx.createGain(); lfo.frequency.value=11; lg.gain.value=60; lfo.connect(lg); lfo.start(t); lfo.stop(t+d);
+  for(const det of [0,7]){ const o=ctx.createOscillator(); o.type='sawtooth'; o.detune.value=det*10;
+    o.frequency.setValueAtTime(520,t); o.frequency.linearRampToValueAtTime(980,t+d*0.25); o.frequency.linearRampToValueAtTime(760,t+d*0.6); o.frequency.exponentialRampToValueAtTime(380,t+d);
+    lg.connect(o.frequency); o.connect(f); o.start(t); o.stop(t+d+0.02); }
+  rajada(t+d*0.92,0.25,0.06*forca,'lowpass',700);                                    // bufo
+}

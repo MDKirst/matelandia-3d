@@ -64,6 +64,8 @@ import { efeitosVelocidade } from './velocidade.js';
 import { cameraFrontal } from './camfrontal.js';
 import { tocarRadio, nomeRadio } from './radio.js';
 import { aoDescer, restaurarGaragem } from './garagem.js';
+import { cavalgar, montou, textoCavalo, quandoAvisarCavalo } from './cavalgar.js';
+quandoAvisarCavalo(t=>avisarTerreno(t));
 
 // borda visível do mundo
 { const m=new THREE.MeshBasicMaterial({color:0xF97316,transparent:true,opacity:.18,side:THREE.DoubleSide,depthWrite:false}), H=45;
@@ -198,9 +200,10 @@ function aoVolante(dt){
   const v0=Math.abs(c.v);
   let crianca=null;
   aterro.cima=nivel.alto; const emCima=jogAlto(c.obj.position.x,c.obj.position.z);
-  const bateu=dirigir(dt, acel, giro, tecla.Space||toque.freio, (c,x,z,h)=>bateNoTransito(c,x,z,h)||(!emCima&&(bateNoCavalo(c,x,z,h)||!!(crianca=bateNaCrianca(c,x,z,h)))));
+  const obst=(c,x,z,h)=>bateNoTransito(c,x,z,h)||(!emCima&&(bateNoCavalo(c,x,z,h)||!!(crianca=bateNaCrianca(c,x,z,h))));
+  const bateu=c.montaria?cavalgar(dt,c,obst):dirigir(dt, acel, giro, tecla.Space||toque.freio, obst);   // cavalo: andaduras próprias (cavalgar.js)
   aterro.cima=false; atualizarNivel(nivel,c.obj.position.x,c.obj.position.z);
-  if(bateu && v0>4){            // bateu: estraga o veículo
+  if(bateu && v0>4 && !c.montaria){            // bateu: estraga o veículo
     if(crianca&&v0>6) crime(1,'Atropelamento');
     const inteiro=!c.quebrado; danificar(c,v0); somBatida(v0); if(inteiro&&c.quebrado) somExplosao();
     const [fx,fz]=frente(c.h), q=c.obj.position, alvoT=baterNoCarro(q.x+fx*c.comp*0.6,q.z+fz*c.comp*0.6,v0);
@@ -208,30 +211,30 @@ function aoVolante(dt){
   }
   { const [fx,fz]=frente(c.h), a=c.comp*0.45, q=c.obj.position;                      // ladeira: subida segura, descida embala
     const inc=(altura(q.x+fx*a,q.z+fz*a)-altura(q.x-fx*a,q.z-fz*a))/(2*a);
-    if(!tecla.Space&&!toque.freio) c.v-=9.8*Math.max(-0.35,Math.min(0.35,inc))*dt*0.55; }
+    if(!c.montaria&&!tecla.Space&&!toque.freio) c.v-=9.8*Math.max(-0.35,Math.min(0.35,inc))*dt*0.55; }
   const p=c.obj.position; jogador.position.set(p.x,0,p.z); rumo=c.h+Math.PI;
   if(!c.tipo.moto) veic.rodarCarro(c,dt);
-  if(c.tipo.moto){ girarRodas(c,dt);                                                    // moto: inclina na curva e o piloto vai junto
+  if(c.tipo.moto&&!c.montaria){ girarRodas(c,dt);                                                    // moto: inclina na curva e o piloto vai junto
     c.obj.rotation.z=THREE.MathUtils.lerp(c.obj.rotation.z, giro*Math.min(1,Math.abs(c.v)/10)*(0.32+0.18*Math.min(1,Math.abs(c.v)/25))*Math.sign(c.v||1), Math.min(1,dt*5)); }
   // quebra-mola: eixo da frente e de trás sobem; quanto mais rápido, maior o pulo
-  { const [fx,fz]=frente(c.h), a=c.comp*0.35, yf=alturaLombada(p.x+fx*a,p.z+fz*a), yt=alturaLombada(p.x-fx*a,p.z-fz*a), k=1+Math.max(0,Math.abs(c.v)-6)*0.25;
+  if(!c.montaria){ const [fx,fz]=frente(c.h), a=c.comp*0.35, yf=alturaLombada(p.x+fx*a,p.z+fz*a), yt=alturaLombada(p.x-fx*a,p.z-fz*a), k=1+Math.max(0,Math.abs(c.v)-6)*0.25;
     p.y=(yf+yt)/2*k; c.obj.rotation.x=Math.atan2((yf-yt)*k,c.comp);
     if(nivel.alto){ const hf=perfil(p.x+fx*a,p.z+fz*a), ht=perfil(p.x-fx*a,p.z-fz*a);    // na rampa do aterro: sobe e inclina
       p.y+=perfil(p.x,p.z); c.obj.rotation.x+=Math.atan2(hf-ht,2*a); } }
   c.obj.rotation.x+=c.arfa||0;                                                   // arfagem da arrancada/freada (veiculos.js)
   c.alto=nivel.alto;
-  atualizarEmpina(dt,c,acel,giro);
+  if(!c.montaria) atualizarEmpina(dt,c,acel,giro);
   if(empina.ang>0){ const r=c.comp*0.36;                                          // gira em volta da roda de trás (frente = -Z, trás = +Z)
     c.obj.rotation.x+=empina.ang; p.y+=r*Math.sin(empina.ang); }
-  if(c.montaria) animarMontaria(c.bicho,c.v,dt);
+  if(c.montaria) animarMontaria(c.bicho,c.v,dt,c.andadura);
   if(c.tipo.moto) sentar(jogador,c.obj,false,c.assento);                                      // piloto no banco (anda e inclina com a moto)
   // câmera vem para trás do veículo quando ele anda (parado, dá para olhar em volta)
   if(Math.abs(c.v)>0.6){ let d=c.h-cam.yaw; d=Math.atan2(Math.sin(d),Math.cos(d)); cam.yaw+=d*Math.min(1,dt*2.5); }
   cam.dist+= (c.tipo.cam-cam.dist)*Math.min(1,dt*3);
-  const s=document.createElement('small'); s.textContent=' km/h · '+c.tipo.nome+(c.quebrado?' · QUEBRADO':c.dano>0?` · motor ${Math.round(100-c.dano)}%`:'')+(veic.reforco.turbo>0?' · 🚀 turbo':'')+(nomeRadio()?' · 📻 '+nomeRadio():'');
+  const s=document.createElement('small'); s.textContent=' km/h · '+(c.montaria?'🐎 '+textoCavalo(c):c.tipo.nome)+(c.quebrado?' · QUEBRADO':c.dano>0?` · motor ${Math.round(100-c.dano)}%`:'')+(veic.reforco.turbo>0?' · 🚀 turbo':'')+(nomeRadio()?' · 📻 '+nomeRadio():'');
   $('velo').replaceChildren(String(Math.round(Math.abs(c.v)*3.6)), s);
   if(Math.abs(c.v)*3.6>100) conquista('veloz');
-  efeitosVelocidade(dt,c,(acel<0&&c.v>1)||!!tecla.Space||toque.freio,giro);   // FOV, vento, tremida e fumaça de pneu
+  if(c.montaria) efeitosVelocidade(dt,c,false,0); else efeitosVelocidade(dt,c,(acel<0&&c.v>1)||!!tecla.Space||toque.freio,giro);   // FOV, vento, tremida e fumaça de pneu
   // buzina (H ou botão no celular): ônibus, carreta e cavalo mecânico têm a grave; quem está na frente sai do caminho
   { const b=!c.montaria&&!c.tipo.id.startsWith('bike')&&(tecla.KeyH||toque.buzina); buzinar(b,['onibus','cavalo','carreta'].includes(c.tipo.id));
     buzinaJogador.ativa=!!b; if(b){ buzinaJogador.x=c.obj.position.x; buzinaJogador.z=c.obj.position.z; buzinaJogador.h=c.h; } }
@@ -326,7 +329,7 @@ function trocarVeiculo(){
       const r=tirarDoTransito(t); c=veic.adotar(r);
       if(r.policia) crime(2,'Roubo de viatura'); else avisarTerreno(`🔑 Você pegou ${c.tipo.nome==='SUV'?'o':'a'} ${c.tipo.nome} da rua`); }
     efeito.ultimo=c;
-    distAPe=cam.dist; entrar(c); pedido.empinar=0;   // toque duplo dado a pé não vale na moto jogador.visible=!!c.tipo.moto; animar('parado');
+    distAPe=cam.dist; entrar(c); if(c.montaria) montou(c); pedido.empinar=0;   // toque duplo dado a pé não vale na moto jogador.visible=!!c.tipo.moto; animar('parado');
     if(c.tipo.moto){ c.obj.rotation.z=0; sentar(jogador,c.obj,true,c.assento); } conquista('motorista'); colecionar('frota','veic',c.tipo.id,5);
     $('velo').style.display='block';
   }
@@ -478,7 +481,7 @@ function quadro(){
     const [la,lo]=toLL(p.x,p.z); $('coord').textContent=la.toFixed(5)+', '+lo.toFixed(5);
   }
   { const D4=veic.dirigindo, vs=posicoesTransito().concat(posicoesPolicia());          // faróis: trânsito, polícia e o seu
-    if(D4) vs.push([D4.obj.position.x,D4.obj.position.z,D4.h,D4.comp/2,D4.larg/2]);
+    if(D4&&!D4.montaria) vs.push([D4.obj.position.x,D4.obj.position.z,D4.h,D4.comp/2,D4.larg/2]);
     if(casa.dentro) renderer.render(cenaCasa,camera); else desenhar(vs, home.aberta?[]:[jogador, D4&&D4.obj]); if(talvezFotografar(renderer.domElement)) conquista('fotografo'); }
 }
 

@@ -159,13 +159,7 @@ export function dirigir(dt, acel, giro, freio, obstaculo){
   }
   { let d=nh-c.md; d=Math.atan2(Math.sin(d),Math.cos(d)); c.deriva=Math.abs(d); c.ladoDeriva=Math.sign(d); }
   const [fx,fz]=frente(c.md), p=c.obj.position, nx=p.x+fx*c.v*dt, nz=p.z+fz*c.v*dt;
-  const parede=(x0,z0,h0)=>contorno(c,x0,z0,h0).some(([x,z])=>bloqueado(x,z)||x<LX0+2||x>LX1-2||z<LZ0+2||z>LZ1-2);
-  // já encostado num prédio/muro (nasceu ou foi parar em cima): deixa se mexer para sair
-  // poste: o tronco (raio ~0,15 m) dentro do retângulo do veículo
-  const poste=(x0,z0,h0)=>{ const [fx,fz]=frente(h0), [ex,ez]=esquerda(h0);
-    return postesPerto(x0,z0,Math.max(c.comp,c.larg)/2+0.3).some(([qx,qz])=>{ const dx=qx-x0, dz=qz-z0;
-      return Math.abs(dx*fx+dz*fz)<c.comp/2+0.15 && Math.abs(dx*ex+dz*ez)<c.larg/2+0.15; }); };
-  const bate = (parede(nx,nz,nh)&&!parede(p.x,p.z,c.h)) || (poste(nx,nz,nh)&&!poste(p.x,p.z,c.h)) || dentroDeOutro(c,nx,nz,nh) || obstaculo?.(c,nx,nz,nh);
+  const bate = colide(c,nx,nz,nh,obstaculo);
   if(bate){ c.v *= -0.25; c.md=c.h; return true; }
   p.set(nx,p.y,nz); c.h=nh; c.obj.rotation.y=nh;
   // leve inclinação na curva e no freio, só para dar vida
@@ -177,6 +171,17 @@ export function dirigir(dt, acel, giro, freio, obstaculo){
   const dv=(c.v-(c.vAnt??c.v))/Math.max(dt,1e-3); c.vAnt=c.v;
   c.arfa=THREE.MathUtils.lerp(c.arfa||0, T.moto?0:Math.max(-0.045,Math.min(0.03,dv*0.0035)), Math.min(1,dt*5));
   return false;
+}
+// o veículo c bateria indo para (x,z,h)? prédio/muro/borda do mapa, poste, outro veículo ou o obstáculo de fora
+export function colide(c,nx,nz,nh,obstaculo){
+  const p=c.obj.position;
+  const parede=(x0,z0,h0)=>contorno(c,x0,z0,h0).some(([x,z])=>bloqueado(x,z)||x<LX0+2||x>LX1-2||z<LZ0+2||z>LZ1-2);
+  // já encostado num prédio/muro (nasceu ou foi parar em cima): deixa se mexer para sair
+  // poste: o tronco (raio ~0,15 m) dentro do retângulo do veículo
+  const poste=(x0,z0,h0)=>{ const [fx,fz]=frente(h0), [ex,ez]=esquerda(h0);
+    return postesPerto(x0,z0,Math.max(c.comp,c.larg)/2+0.3).some(([qx,qz])=>{ const dx=qx-x0, dz=qz-z0;
+      return Math.abs(dx*fx+dz*fz)<c.comp/2+0.15 && Math.abs(dx*ex+dz*ez)<c.larg/2+0.15; }); };
+  return (parede(nx,nz,nh)&&!parede(p.x,p.z,c.h)) || (poste(nx,nz,nh)&&!poste(p.x,p.z,c.h)) || dentroDeOutro(c,nx,nz,nh) || obstaculo?.(c,nx,nz,nh);
 }
 function dentroDeOutro(c,x,z,h){
   for(const o of frota){ if(o===c) continue; const d=Math.hypot(x-o.obj.position.x,z-o.obj.position.z);
