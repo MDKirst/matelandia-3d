@@ -52,6 +52,7 @@ function montarMoto(b,i){
   boneco.scale.multiplyScalar(e); boneco.position.y=-m.base*e;
   boneco.traverse(o=>{ if(o.isMesh){ o.frustumCulled=false; o.material=o.material.clone(); if(!/skin|eye|hair|brow|face/i.test(o.material.name)) o.material.color.lerp(cor,0.7); } });   // colete na cor do bonde
   const corpo=new THREE.Group(); corpo.add(boneco);
+  obj.visible=corpo.visible=false;                                      // só aparece quando o bonde nasce (e o piloto senta)
   scene.add(obj,corpo);
   return { obj, corpo, ...rodas, x:0, z:0, h:0, v:0, posada:false, caido:0, soco:0, fala:3+sorte()*8 };
 }
@@ -123,7 +124,8 @@ export function atualizarMotoqueiros(dt, jog){
       // pose: moto e piloto
       m.obj.position.set(m.x,0,m.z); m.obj.rotation.y=m.h;
       m.obj.rotation.z=THREE.MathUtils.lerp(m.obj.rotation.z, m.caido>0?1.35:Math.max(-0.4,Math.min(0.4,m.inc||0)), Math.min(1,dt*5));
-      if(dj<120){ girarRodas(m,dt); sentar(m.corpo,m.obj,!m.posada,CHOPPER); m.posada=true; }
+      if(dj<120) girarRodas(m,dt);
+      sentar(m.corpo,m.obj,!m.posada,CHOPPER); m.posada=true;              // sempre: longe, o piloto ficava parado no ponto (0,0) do mapa em pose T (28/11)
       m.fala-=dt; if(m.fala<=0){ m.fala=9+sorte()*12; if(b.raiva<=0&&dj<16&&sorte()<0.5) falar(m,sorteia(FALA_PAZ),2.5); }
     });
     if(longe&&b.raiva<=0) sumirBonde(b);
