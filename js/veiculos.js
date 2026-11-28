@@ -112,7 +112,7 @@ export function veiculoPerto(x,z){
   return md<2.2?melhor:null;
 }
 
-export function entrar(c){ dirigindo=c; c.v=0; }
+export function entrar(c){ dirigindo=c; c.v=0; c.md=c.h; c.deriva=0; c.arfa=0; c.vAnt=0; }
 
 // devolve onde o avatar desce (lado do motorista; se bloqueado, o outro lado)
 export function sair(){
@@ -128,19 +128,34 @@ export function dirigir(dt, acel, giro, freio, obstaculo){
   const c=dirigindo, T=c.tipo;
   if(c.quebrado) acel=Math.min(0,acel)*0.35;                                    // motor morto: só uma ré devagar, para sair de onde travou
   const tb=reforco.turbo>0?1.25:1;                                               // turbo da oficina
-  if(acel>0) c.v += (c.v<0 ? T.acel*2.2 : T.acel*tb)*acel*dt;                       // frente (freia se estava de ré)
+  const patina=1-0.7*Math.min(1,(c.deriva||0)/0.6);                              // de lado, a roda patina e empurra menos
+  if(acel>0) c.v += (c.v<0 ? T.acel*2.2 : T.acel*tb*patina)*acel*dt;                // frente (freia se estava de ré)
   else if(acel<0) c.v += (c.v>0 ? -T.acel*2.2 : -T.acel*0.6)*(-acel)*dt;         // freio, depois ré
   else c.v -= Math.sign(c.v)*Math.min(Math.abs(c.v), 1.6*dt);                   // rolagem
-  if(freio) c.v -= Math.sign(c.v)*Math.min(Math.abs(c.v), 12*dt);
+  // drift (28/11, Maicon: "vamos trabalhar nos carros"): freio de mão em velocidade solta a traseira.
+  // O carro passa a ter dois ângulos: c.h (para onde o bico aponta) e c.md (para onde ele de fato anda).
+  // Com aderência normal md acompanha h quase na hora; no freio de mão md atrasa e o carro desliza de lado.
+  const podeDrift = !T.moto && !c.quebrado && c.v>7;
+  const driftando = freio && podeDrift && Math.abs(giro)>0.15;
+  if(freio) c.v -= Math.sign(c.v)*Math.min(Math.abs(c.v), (driftando?3.5:12)*dt);   // derrapando segura menos (mantém o embalo)
   const vmax=T.vmax*tb*(1-0.55*Math.max(0,c.dano-50)/50);                          // muito batido perde força
   c.v = Math.max(-vmax*0.3, Math.min(vmax, c.v));
   // bicicleta: quanto mais rápido, menos esterço
-  const esterco = giro*0.6/(1+Math.abs(c.v)/18);                                // em alta, menos esterço (estilo GTA)
-  // giro do modelo de bicicleta, limitado pela aderência (~1,2 g): em alta não dá cavalo de pau
-  let w = c.v/T.entre*Math.tan(esterco);
-  const wMax = 12/Math.max(Math.abs(c.v),1); w = Math.max(-wMax, Math.min(wMax, w));
+  const esterco = giro*0.6/(1+Math.abs(c.v)/(driftando?40:18));               // em alta, menos esterço (estilo GTA); no drift o volante manda mais
+  // giro do modelo de bicicleta, limitado pela aderência (~1,2 g): em alta não dá cavalo de pau (a não ser no freio de mão)
+  let w = c.v/T.entre*Math.tan(esterco)*(driftando?1.7:1);
+  const wMax = (driftando?26:12)/Math.max(Math.abs(c.v),1); w = Math.max(-wMax, Math.min(wMax, w));
   const nh = c.h + w*dt;
-  const [fx,fz]=frente(nh), p=c.obj.position, nx=p.x+fx*c.v*dt, nz=p.z+fz*c.v*dt;
+  if(c.md===undefined||c.v<=0.5||T.moto) c.md=nh;                                // de ré, parado ou de moto: anda para onde aponta
+  else { let d=nh-c.md; d=Math.atan2(Math.sin(d),Math.cos(d));
+    const ader = driftando?1.6:(c.deriva>0.05?5:16);                            // soltou o freio: a traseira volta aos poucos (contraesterço)
+    c.md += d*Math.min(1,ader*dt);
+    d=nh-c.md; d=Math.atan2(Math.sin(d),Math.cos(d));
+    if(Math.abs(d)>1.3) c.md=nh-Math.sign(d)*1.3;                                 // no máximo ~75° de lado
+    c.v -= c.v*Math.abs(Math.sin(d))*0.55*dt;                                     // de lado o pneu arrasta e o carro perde velocidade
+  }
+  { let d=nh-c.md; d=Math.atan2(Math.sin(d),Math.cos(d)); c.deriva=Math.abs(d); c.ladoDeriva=Math.sign(d); }
+  const [fx,fz]=frente(c.md), p=c.obj.position, nx=p.x+fx*c.v*dt, nz=p.z+fz*c.v*dt;
   const parede=(x0,z0,h0)=>contorno(c,x0,z0,h0).some(([x,z])=>bloqueado(x,z)||x<LX0+2||x>LX1-2||z<LZ0+2||z>LZ1-2);
   // já encostado num prédio/muro (nasceu ou foi parar em cima): deixa se mexer para sair
   // poste: o tronco (raio ~0,15 m) dentro do retângulo do veículo
@@ -148,10 +163,15 @@ export function dirigir(dt, acel, giro, freio, obstaculo){
     return postesPerto(x0,z0,Math.max(c.comp,c.larg)/2+0.3).some(([qx,qz])=>{ const dx=qx-x0, dz=qz-z0;
       return Math.abs(dx*fx+dz*fz)<c.comp/2+0.15 && Math.abs(dx*ex+dz*ez)<c.larg/2+0.15; }); };
   const bate = (parede(nx,nz,nh)&&!parede(p.x,p.z,c.h)) || (poste(nx,nz,nh)&&!poste(p.x,p.z,c.h)) || dentroDeOutro(c,nx,nz,nh) || obstaculo?.(c,nx,nz,nh);
-  if(bate){ c.v *= -0.25; return true; }
+  if(bate){ c.v *= -0.25; c.md=c.h; return true; }
   p.set(nx,p.y,nz); c.h=nh; c.obj.rotation.y=nh;
   // leve inclinação na curva e no freio, só para dar vida
-  c.obj.rotation.z = THREE.MathUtils.lerp(c.obj.rotation.z, -esterco*Math.min(1,Math.abs(c.v)/15)*0.06, Math.min(1,dt*6));
+  // rolagem: a carroceria deita para fora da curva (mais forte derrapando)
+  const rolaAlvo = -esterco*Math.min(1,Math.abs(c.v)/15)*0.09 - (c.ladoDeriva||0)*Math.min(c.deriva||0,0.8)*0.06;
+  c.obj.rotation.z = THREE.MathUtils.lerp(c.obj.rotation.z, rolaAlvo, Math.min(1,dt*6));
+  // arfagem: bico sobe na arrancada e mergulha na freada (main.js soma em rotation.x)
+  const dv=(c.v-(c.vAnt??c.v))/Math.max(dt,1e-3); c.vAnt=c.v;
+  c.arfa=THREE.MathUtils.lerp(c.arfa||0, T.moto?0:Math.max(-0.045,Math.min(0.03,dv*0.0035)), Math.min(1,dt*5));
   return false;
 }
 function dentroDeOutro(c,x,z,h){

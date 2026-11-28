@@ -9,7 +9,7 @@ import { alternarMapa, fecharMapa } from './mapa.js';
 
 export const tecla={};
 export const cam={ yaw:0.6, pitch:0.42, dist:9 };  // câmera orbital atrás do avatar
-export const toque={ joy:null };                    // joystick virtual (lado esquerdo da tela no celular)
+export const toque={ joy:null, freio:false, buzina:false };                    // joystick virtual (lado esquerdo da tela no celular)
 export const pedido={ usar:false, acao:null };      // usar: entrar/sair do veículo (E); acao: interagir com pedestre
 const dedos={};
 // toque duplo no acelerar (empinar a moto, main.js): detectado no próprio evento, não por quadro — em celular
@@ -89,6 +89,10 @@ $('tp').addEventListener('keydown',e=>{
   if(m){ const [x,z]=toXZ(parseFloat(m[1].replace(',','.')),parseFloat(m[2].replace(',','.'))); jogador.position.set(x,0,z); e.target.value=''; e.target.blur(); }
 });
 $('usar').addEventListener('click',e=>{ pedido.usar=true; e.currentTarget.blur(); });
+// freio de mão e buzina no celular (28/11): valem enquanto o dedo segura
+for(const [id,k] of [['freioBtn','freio'],['buzinaBtn','buzina']]){ const b=$(id); if(!b) continue;
+  const liga=v=>e=>{ e.preventDefault(); toque[k]=v; b.classList.toggle('on',v); };
+  b.addEventListener('pointerdown',liga(true)); for(const ev of ['pointerup','pointercancel','pointerleave']) b.addEventListener(ev,liga(false)); }
 $('casaBtn').addEventListener('click',e=>{ pedido.casa=true; e.currentTarget.blur(); });
 $('fotoBtn').addEventListener('click',e=>{ pedido.foto=true; e.currentTarget.blur(); });
 $('trabBtn').addEventListener('click',e=>{ pedido.trabalho=true; e.currentTarget.blur(); });

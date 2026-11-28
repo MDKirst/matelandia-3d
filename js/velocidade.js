@@ -37,7 +37,7 @@ export function efeitosVelocidade(dt, c, freando, giro){
   k += (alvoK - k) * Math.min(1, dt * 2.5);
   aplicar();
   // fumaça de pneu: freada forte ou curva fechada rápida
-  const derrapa = (freando && v > 12) || (Math.abs(giro) > 0.75 && v > c.tipo.vmax * 0.55);
+  const derrapa = (freando && v > 12) || (Math.abs(giro) > 0.75 && v > c.tipo.vmax * 0.55) || (c.deriva > 0.22 && v > 6);   // drift: fumaça enquanto escorrega
   if (!derrapa || c.quebrado) { acumFumaca = 0; return; }
   acumFumaca += dt * (LEVE ? 14 : 30);
   const [fx, fz] = frente(c.h), [ex, ez] = esquerda(c.h), p = c.obj.position, tras = c.comp * 0.42;

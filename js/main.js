@@ -24,7 +24,7 @@ import { baterNoCarro } from './transito.js';
 import { quandoAtropelar, interagir, pedestrePerto, atualizarBaloes, quantosSeguem, pedestresDePe } from './pedestres.js';
 import { posicoesAnimais, cavaloPerto, montar, desmontar, animarMontaria } from './animais.js';
 import { iniciarPolicia, atualizarPolicia, crime, posicoesPolicia } from './policia.js';
-import { somBatida, somExplosao, somPancada, somSirene, somMundo, somTiro } from './som.js';
+import { somBatida, somExplosao, somPancada, somSirene, somMundo, somTiro, buzinar } from './som.js';
 import { desenharTiro, bocaDaArma, atualizarTiros } from './tiro.js';
 import { ganhar as pagar, fmt } from './terrenos.js';
 import { iniciarTerrenos, comprar, alternarObra, dicaTerreno, obra, lotesMeus, terrenosNoMapa, avisarTerreno, sairObra } from './terrenos.js';
@@ -59,7 +59,7 @@ import { perdoar } from './policia.js';
 import { iniciarNegocios, atualizarNegocios, acaoNegocio, pertoDeNegocioMeu } from './negocios.js';
 import { frota, iniciarVeiculos, veiculoPerto, entrar, sair, dirigir, dentroDeVeiculo, frente, esquerda } from './veiculos.js';
 import * as veic from './veiculos.js';
-import { iniciarTransito, atualizarTransito, posicoesTransito, carros } from './transito.js';
+import { iniciarTransito, atualizarTransito, posicoesTransito, carros, buzinaJogador } from './transito.js';
 import { efeitosVelocidade } from './velocidade.js';
 import { cameraFrontal } from './camfrontal.js';
 
@@ -179,7 +179,7 @@ function atualizarEmpina(dt,c,acel,giro){
     if(c.tipo.moto&&performance.now()/1000-pedido.empinar<2&&c.v>-0.5){ empina.ativo=true; empina.t=0; if(!empina.aviso){ empina.aviso=1; avisarTerreno('🏍️ Empinou! Segure o acelerar'); } }
     pedido.empinar=0; }
   empina.t+=dt;
-  if(!c.tipo.moto||!apertou||tecla.Space||Math.abs(giro)>0.8||empina.t>EMPINA_DURA||c.quebrado) empina.ativo=false;
+  if(!c.tipo.moto||!apertou||tecla.Space||toque.freio||Math.abs(giro)>0.8||empina.t>EMPINA_DURA||c.quebrado) empina.ativo=false;
   const alvoA=empina.ativo?EMPINA_MAX*(0.85+0.15*Math.sin(empina.t*3)):0;       // balança um pouco lá em cima
   empina.ang+=(alvoA-empina.ang)*Math.min(1,dt*(empina.ativo?4:6));
   if(empina.ang<0.002) empina.ang=0;
@@ -195,7 +195,7 @@ function aoVolante(dt){
   const v0=Math.abs(c.v);
   let crianca=null;
   aterro.cima=nivel.alto; const emCima=jogAlto(c.obj.position.x,c.obj.position.z);
-  const bateu=dirigir(dt, acel, giro, tecla.Space, (c,x,z,h)=>bateNoTransito(c,x,z,h)||(!emCima&&(bateNoCavalo(c,x,z,h)||!!(crianca=bateNaCrianca(c,x,z,h)))));
+  const bateu=dirigir(dt, acel, giro, tecla.Space||toque.freio, (c,x,z,h)=>bateNoTransito(c,x,z,h)||(!emCima&&(bateNoCavalo(c,x,z,h)||!!(crianca=bateNaCrianca(c,x,z,h)))));
   aterro.cima=false; atualizarNivel(nivel,c.obj.position.x,c.obj.position.z);
   if(bateu && v0>4){            // bateu: estraga o veículo
     if(crianca&&v0>6) crime(1,'Atropelamento');
@@ -205,7 +205,7 @@ function aoVolante(dt){
   }
   { const [fx,fz]=frente(c.h), a=c.comp*0.45, q=c.obj.position;                      // ladeira: subida segura, descida embala
     const inc=(altura(q.x+fx*a,q.z+fz*a)-altura(q.x-fx*a,q.z-fz*a))/(2*a);
-    if(!tecla.Space) c.v-=9.8*Math.max(-0.35,Math.min(0.35,inc))*dt*0.55; }
+    if(!tecla.Space&&!toque.freio) c.v-=9.8*Math.max(-0.35,Math.min(0.35,inc))*dt*0.55; }
   const p=c.obj.position; jogador.position.set(p.x,0,p.z); rumo=c.h+Math.PI;
   if(c.tipo.moto){ girarRodas(c,dt);                                                    // moto: inclina na curva e o piloto vai junto
     c.obj.rotation.z=THREE.MathUtils.lerp(c.obj.rotation.z, giro*Math.min(1,Math.abs(c.v)/10)*(0.32+0.18*Math.min(1,Math.abs(c.v)/25))*Math.sign(c.v||1), Math.min(1,dt*5)); }
@@ -214,6 +214,7 @@ function aoVolante(dt){
     p.y=(yf+yt)/2*k; c.obj.rotation.x=Math.atan2((yf-yt)*k,c.comp);
     if(nivel.alto){ const hf=perfil(p.x+fx*a,p.z+fz*a), ht=perfil(p.x-fx*a,p.z-fz*a);    // na rampa do aterro: sobe e inclina
       p.y+=perfil(p.x,p.z); c.obj.rotation.x+=Math.atan2(hf-ht,2*a); } }
+  c.obj.rotation.x+=c.arfa||0;                                                   // arfagem da arrancada/freada (veiculos.js)
   c.alto=nivel.alto;
   atualizarEmpina(dt,c,acel,giro);
   if(empina.ang>0){ const r=c.comp*0.36;                                          // gira em volta da roda de trás (frente = -Z, trás = +Z)
@@ -226,7 +227,10 @@ function aoVolante(dt){
   const s=document.createElement('small'); s.textContent=' km/h · '+c.tipo.nome+(c.quebrado?' · QUEBRADO':c.dano>0?` · motor ${Math.round(100-c.dano)}%`:'')+(veic.reforco.turbo>0?' · 🚀 turbo':'');
   $('velo').replaceChildren(String(Math.round(Math.abs(c.v)*3.6)), s);
   if(Math.abs(c.v)*3.6>100) conquista('veloz');
-  efeitosVelocidade(dt,c,(acel<0&&c.v>1)||!!tecla.Space,giro);   // FOV, vento, tremida e fumaça de pneu
+  efeitosVelocidade(dt,c,(acel<0&&c.v>1)||!!tecla.Space||toque.freio,giro);   // FOV, vento, tremida e fumaça de pneu
+  // buzina (H ou botão no celular): ônibus, carreta e cavalo mecânico têm a grave; quem está na frente sai do caminho
+  { const b=!c.montaria&&!c.tipo.id.startsWith('bike')&&(tecla.KeyH||toque.buzina); buzinar(b,['onibus','cavalo','carreta'].includes(c.tipo.id));
+    buzinaJogador.ativa=!!b; if(b){ buzinaJogador.x=c.obj.position.x; buzinaJogador.z=c.obj.position.z; buzinaJogador.h=c.h; } }
 }
 
 // preso: desce do veículo e aparece na frente do posto da PM
@@ -366,7 +370,7 @@ function quadro(){
         if(alvo){ rumo=Math.atan2(alvo.x-p.x,alvo.z-p.z); if(a==='cumprimentar') gesto=2.2; interagir(a,p.x,p.z); if(a==='conversar') contar('papo',10); } } }
     if(pedido.golpe){ const g=pedido.golpe==='soco'&&av.arma?'tiro':pedido.golpe; pedido.golpe=null; if(!veic.dirigindo) golpear(g); }   // quem tem arma (Ricardo) atira no J
     atualizarLuta(dt, acertar); atualizarTiros(dt);
-    if(veic.dirigindo) aoVolante(dt); else { jogador.visible=true; aPe(dt); } }
+    if(veic.dirigindo) aoVolante(dt); else { buzinar(false); buzinaJogador.ativa=false; jogador.visible=true; aPe(dt); } }
   const p=jogador.position;
 
   // dica de entrar / botão do celular
@@ -377,6 +381,7 @@ function quadro(){
   if(perto&&perto.cavalo) $('dica').textContent='E · montar no cavalo';
   $('usar').style.display=(perto||veic.dirigindo)&&matchMedia('(pointer:coarse)').matches?'block':'none';
   $('usar').textContent=veic.dirigindo?'Sair':'Entrar';
+  $('volanteBtns').style.display=veic.dirigindo&&!veic.dirigindo.montaria&&matchMedia('(pointer:coarse)').matches?'flex':'none';
   // pedestre perto (a pé): mostra as ações
   const loja=!home.aberta&&!veic.dirigindo&&!casa.dentro&&lojaAqui(p.x,p.z);
   const terr=!home.aberta&&!veic.dirigindo&&!perto?(casa.dentro?dicaCasa(p.x,p.z):loja?(loja.l?.negocio==='academia'?'E academia: treinar, whey, creatina':'E comprar no balcão (comida, remédio, roupa, conserto…)'):dicaTerreno(p.x,p.z)||dicaCasa(p.x,p.z)):'';
@@ -420,7 +425,7 @@ function quadro(){
   { let d=null; for(const [x,z] of posicoesPolicia()){ const k=Math.hypot(x-p.x,z-p.z); if(d===null||k<d) d=k; } somSirene(d); }   // sirene pela viatura mais perto
   { const D3=veic.dirigindo, d2=(x,z)=>Math.hypot(x-p.x,z-p.z);                   // motor, trânsito, gente, cidade, passos
     somMundo(dt,{ home:home.aberta, ape:estadoAPe,
-      motor:D3&&!home.aberta?{v:D3.v,vmax:D3.tipo.vmax,quebrado:D3.quebrado}:null,
+      motor:D3&&!home.aberta?{v:D3.v,vmax:D3.tipo.vmax,quebrado:D3.quebrado,deriva:D3.deriva}:null,
       carros:[...carros.filter(c=>c.r&&c.obj.visible).map(c=>[d2(c.obj.position.x,c.obj.position.z),c.v||0]), ...frota.filter(c=>c!==D3&&Math.abs(c.v||0)>0.5).map(c=>[d2(c.obj.position.x,c.obj.position.z),c.v])],
       pessoas:posicoesPedestres().map(([x,z])=>d2(x,z)), noite:quantoNoite() }); }
 

@@ -110,6 +110,8 @@ function montarMundo(){
   m.gente=[[480,1.2],[1100,1.4]].map(([f,q])=>{ const s=fonteRuido(), bp=filtro('bandpass',f,q), sil=ganho(), g=ganho(); s.connect(bp).connect(sil).connect(g).connect(mestre); return {bp,sil,g,f,prox:0}; });
   // fundo da cidade
   m.cS=fonteRuido(); m.cF=filtro('lowpass',320,0.5); m.cG=ganho(); m.cS.connect(m.cF).connect(m.cG).connect(mestre);
+  // chiado de pneu do meu carro (drift): ruído agudo e estreito
+  m.dS=fonteRuido(); m.dF=filtro('bandpass',1800,5); m.dG=ganho(); m.dS.connect(m.dF).connect(m.dG).connect(mestre);
   m.proxEvento=ctx.currentTime+4; m.passo=0;
   return m;
 }
@@ -141,6 +143,8 @@ export function somMundo(dt, e){
     const hz=34+rpm*70+marcha*6;
     alvo(m.mA.frequency,hz,0.06); alvo(m.mB.frequency,hz/2,0.06); alvo(m.mF.frequency,300+rpm*900,0.08); alvo(m.mG.gain,0.09+rpm*0.07,0.1); }
   else alvo(m.mG.gain,0,0.25);
+  { const d=e.motor&&!e.motor.quebrado?Math.min(1,Math.max(0,(e.motor.deriva||0)-0.15)*1.6)*Math.min(1,Math.abs(e.motor.v)/10):0;   // pneu cantando no drift
+    alvo(m.dG.gain,0.16*d,0.06); alvo(m.dF.frequency,1500+d*900+Math.random()*120,0.05); }
   // trânsito: soma de 1/d (até 60 m), tom e chiado pelo mais perto
   let soma=0, maisPerto=null; for(const [d,v] of e.carros){ if(d>60) continue; soma+=Math.max(0,1-d/60)**2*Math.min(1,0.25+Math.abs(v)/12); if(!maisPerto||d<maisPerto[0]) maisPerto=[d,v]; }
   soma=Math.min(1.2,soma); const vp=maisPerto?Math.abs(maisPerto[1]):0;
@@ -240,4 +244,14 @@ export function musicaBalada(dist, dentro, adiante=0.3){
     if(drop&&(bat===6||bat===10||bat===14)) for(const n of ac) serra(tt,n+12,sh*2,0.04,0.005,'sawtooth',7);
     if((drop||pausa)&&s%2===0){ const n=BAL.hook[(s/2)%16]; if(n) serra(tt,n-(pausa?12:0),sh*1.8,pausa?0.06:0.07,0.01,'square'); }   // refrão
     bal.passo++; bal.prox+=sh; }
+}
+
+// buzina do meu carro (H): duas notas juntas, dura enquanto segura (fim(): solta)
+let minhaBuzina=null;
+export function buzinar(liga, grave=false){
+  if(!ctx||ctx.state!=='running') return;
+  if(liga&&!minhaBuzina){ const f=filtro('lowpass',grave?900:1600), g=ganho(); g.gain.setTargetAtTime(0.16,ctx.currentTime,0.01); f.connect(g).connect(mestre);
+    const os=(grave?[220,277]:[392,494]).map(fr=>{ const o=ctx.createOscillator(); o.type='square'; o.frequency.value=fr; o.connect(f); o.start(); return o; });
+    minhaBuzina={g,os}; }
+  else if(!liga&&minhaBuzina){ const b=minhaBuzina; minhaBuzina=null; b.g.gain.setTargetAtTime(0,ctx.currentTime,0.02); for(const o of b.os) o.stop(ctx.currentTime+0.12); }
 }

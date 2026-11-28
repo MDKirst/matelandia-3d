@@ -113,6 +113,9 @@ export async function iniciarTransito(px,pz){
   }
 }
 
+// buzina do jogador (28/11): main.js preenche quando o H está apertado. Quem está até 35 m na frente
+// encosta para a direita e acelera um pouco por 3 s, abrindo passagem.
+export const buzinaJogador={ ativa:false, x:0, z:0, h:0 };
 // outros: [[x,z,rf,rl]] obstáculos que o carro respeita (jogador, veículos estacionados); também desvia dos outros carros
 export function atualizarTransito(dt, px, pz, outros){
   const limite=Math.max(PATRULHA.length,Math.round(QTD*fatorCarros(horaJogo())));        // menos carro de madrugada (a patrulha fica)
@@ -130,6 +133,10 @@ export function atualizarTransito(dt, px, pz, outros){
       continue; }
     // tem algo até 9 m à frente, na mesma faixa?
     let livre=true, querDesv=0;
+    if(buzinaJogador.ativa){ const fx=-Math.sin(buzinaJogador.h), fz=-Math.cos(buzinaJogador.h), dx=P.x-buzinaJogador.x, dz=P.z-buzinaJogador.z,
+        f=dx*fx+dz*fz, l=Math.abs(-dx*fz+dz*fx);
+      if(f>2&&f<35&&l<4) c.abrindo=3; }
+    if(c.abrindo>0){ c.abrindo-=dt; if(!c.r.mao) querDesv=Math.min(1.3,Math.max(0,c.r.w/2-Math.min(c.r.w/4,2.2)-c.larg-0.3)); }   // encosta no meio-fio
     // rf = meia-largura na frente/trás, rl = meia-largura de lado
     const freada=6+c.v*c.v/16;                                // mais rápido = olha mais longe para frear a tempo
     const testar=(x,z,rf,rl)=>{ const dx=x-P.x, dz=z-P.z, f=dx*P.ux+dz*P.uz, l=Math.abs(-dx*P.uz+dz*P.ux); if(f>0&&f<freada+rf&&l<1.3+rl) livre=false; };
@@ -143,7 +150,7 @@ export function atualizarTransito(dt, px, pz, outros){
     for(const o of outros) if(!!o[5]===alto&&!(o[4]&&desviar(o[0],o[1],o[2],o[3]))) testar(o[0],o[1],o[2],o[3]);
     c.desv=(c.desv||0)+Math.max(-2*dt,Math.min(2*dt,querDesv-(c.desv||0)));
     for(const d of carros) if(d!==c&&d.r&&d.obj.visible&&altoNaRua(d.r,d.obj.position.x,d.obj.position.z)===alto) testar(d.obj.position.x,d.obj.position.z,d.meio+c.meio-2.2,d.larg);
-    const lim=c.r.tipo.startsWith('motorway')?Math.max(c.vCruz,24):c.vCruz;
+    const lim=(c.r.tipo.startsWith('motorway')?Math.max(c.vCruz,24):c.vCruz)*(c.abrindo>0?1.3:1);
     const lomb=lombadas.some(o=>{ const dx=o.x-P.x, dz=o.z-P.z, f=dx*P.ux+dz*P.uz; return f>-2&&f<16&&Math.abs(-dx*P.uz+dz*P.ux)<4; });
     c.vAlvo=livre?(lomb?Math.min(lim,3.5):lim):0;   // reduz antes do quebra-mola
     // preso há mais de 6 s (veículo estacionado na faixa, rua travada): longe do jogador some e
