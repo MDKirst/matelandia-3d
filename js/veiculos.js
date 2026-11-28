@@ -11,6 +11,7 @@ import { LX0, LZ0, LX1, LZ1 } from './geo.js';
 import { fumaca, fogo, explosao } from './efeitos.js';
 import { prepararRodas, URBANA } from './moto.js';
 import { postesPerto } from './ceu.js';
+import { luzFreio } from './luzfreio.js';
 
 // vmax em m/s, acel em m/s², entre = distância entre-eixos (raio de curva), cam = distância da câmera
 const TIPOS = [
@@ -116,7 +117,7 @@ export function entrar(c){ dirigindo=c; c.v=0; c.md=c.h; c.deriva=0; c.arfa=0; c
 
 // devolve onde o avatar desce (lado do motorista; se bloqueado, o outro lado)
 export function sair(){
-  const c=dirigindo; if(!c) return null;
+  const c=dirigindo; if(!c) return null; c.freioLuz?.(false);
   const p=c.obj.position, [ex,ez]=esquerda(c.h), d=c.larg/2+0.9;
   dirigindo=null; c.v=0;
   for(const s of [1,-1]){ const x=p.x+ex*d*s, z=p.z+ez*d*s; if(!bloqueado(x,z)&&!dentroDeVeiculo(x,z,0.1)) return [x,z,c.h]; }
@@ -169,6 +170,7 @@ export function dirigir(dt, acel, giro, freio, obstaculo){
   // rolagem: a carroceria deita para fora da curva (mais forte derrapando)
   const rolaAlvo = -esterco*Math.min(1,Math.abs(c.v)/15)*0.09 - (c.ladoDeriva||0)*Math.min(c.deriva||0,0.8)*0.06;
   c.obj.rotation.z = THREE.MathUtils.lerp(c.obj.rotation.z, rolaAlvo, Math.min(1,dt*6));
+  if(!T.moto&&!c.montaria){ c.freioLuz??=luzFreio(c.obj); c.freioLuz((acel<0&&c.v>0.5)||freio||(c.v<-0.3&&acel<0)); }   // luz de freio (e de ré)
   // arfagem: bico sobe na arrancada e mergulha na freada (main.js soma em rotation.x)
   const dv=(c.v-(c.vAnt??c.v))/Math.max(dt,1e-3); c.vAnt=c.v;
   c.arfa=THREE.MathUtils.lerp(c.arfa||0, T.moto?0:Math.max(-0.045,Math.min(0.03,dv*0.0035)), Math.min(1,dt*5));

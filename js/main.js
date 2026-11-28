@@ -24,7 +24,7 @@ import { baterNoCarro } from './transito.js';
 import { quandoAtropelar, interagir, pedestrePerto, atualizarBaloes, quantosSeguem, pedestresDePe } from './pedestres.js';
 import { posicoesAnimais, cavaloPerto, montar, desmontar, animarMontaria } from './animais.js';
 import { iniciarPolicia, atualizarPolicia, crime, posicoesPolicia } from './policia.js';
-import { somBatida, somExplosao, somPancada, somSirene, somMundo, somTiro, buzinar } from './som.js';
+import { somBatida, somExplosao, somPancada, somSirene, somMundo, somTiro, buzinar, somBuzinaTransito } from './som.js';
 import { desenharTiro, bocaDaArma, atualizarTiros } from './tiro.js';
 import { ganhar as pagar, fmt } from './terrenos.js';
 import { iniciarTerrenos, comprar, alternarObra, dicaTerreno, obra, lotesMeus, terrenosNoMapa, avisarTerreno, sairObra } from './terrenos.js';
@@ -59,7 +59,7 @@ import { perdoar } from './policia.js';
 import { iniciarNegocios, atualizarNegocios, acaoNegocio, pertoDeNegocioMeu } from './negocios.js';
 import { frota, iniciarVeiculos, veiculoPerto, entrar, sair, dirigir, dentroDeVeiculo, frente, esquerda } from './veiculos.js';
 import * as veic from './veiculos.js';
-import { iniciarTransito, atualizarTransito, posicoesTransito, carros, buzinaJogador } from './transito.js';
+import { iniciarTransito, atualizarTransito, posicoesTransito, carros, buzinaJogador, quandoTransitoBuzinar } from './transito.js';
 import { efeitosVelocidade } from './velocidade.js';
 import { cameraFrontal } from './camfrontal.js';
 
@@ -169,6 +169,7 @@ function aPe(dt){
 }
 
 let distAPe=cam.dist, volante=0;
+quandoTransitoBuzinar((x,z)=>somBuzinaTransito(Math.hypot(x-jogador.position.x,z-jogador.position.z)));
 // empinar (23/11, pedido do Maicon): na moto, dois toques rápidos no acelerar (W/↑ ou joystick para cima) levantam a
 // roda da frente enquanto segura o acelerar; gira em volta da roda de trás. Solta, freia, vira muito ou passa de 4 s: desce.
 const EMPINA_MAX=0.5, EMPINA_DURA=4;

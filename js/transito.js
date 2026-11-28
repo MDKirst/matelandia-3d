@@ -10,6 +10,7 @@ import { ruas } from './cidade.js';
 import { lombadas, alturaLombada } from './detalhes.js';
 import { fumaca, fogo } from './efeitos.js';
 import { perfil, altoNaRua } from './aterro.js';
+import { luzFreio } from './luzfreio.js';
 
 // só modelos gerados por IA 3D, já em metros e com a frente em -Z; peso = chance de sair.
 // suv/picape/cavalo: TRELLIS deste projeto. Os demais vieram do Couro & Asfalto (imagem do Gemini →
@@ -109,12 +110,14 @@ export async function iniciarTransito(px,pz){
     const c={obj, r:null, i:0, dir:1, s:0, v:0, vAlvo:0, vCruz:11+Math.random()*6, meio:md.meio, larg:md.larg, so:md.m.so, arq:md.m.partes[0].arq, policia:!!md.m.policia};
     if(md.m.policia){ c.vCruz=10+Math.random()*3; const b=new THREE.Box3().setFromObject(obj);   // giroflex no teto (pisca no atualizarTransito)
       c.giro=[0xff2a2a,0x2a5bff].map((cor,i)=>{ const m=new THREE.Mesh(new THREE.BoxGeometry(0.42,0.15,0.28),new THREE.MeshBasicMaterial({color:cor})); m.position.set(i?0.3:-0.3,b.max.y+0.05,0.15); obj.add(m); return m; }); }
+    if(!md.m.so) c.freioLuz=luzFreio(obj);                     // carreta/cavalo mecânico: conjunto em peças, fica sem
     colocar(c,px,pz); carros.push(c);
   }
 }
 
 // buzina do jogador (28/11): main.js preenche quando o H está apertado. Quem está até 35 m na frente
 // encosta para a direita e acelera um pouco por 3 s, abrindo passagem.
+export let aoBuzinarTransito=null; export const quandoTransitoBuzinar=f=>{ aoBuzinarTransito=f; };
 export const buzinaJogador={ ativa:false, x:0, z:0, h:0 };
 // outros: [[x,z,rf,rl]] obstáculos que o carro respeita (jogador, veículos estacionados); também desvia dos outros carros
 export function atualizarTransito(dt, px, pz, outros){
@@ -158,6 +161,8 @@ export function atualizarTransito(dt, px, pz, outros){
     // em cima do veículo do jogador)
     c.preso = c.v<0.3&&!livre ? (c.preso||0)+dt : 0;
     if(c.preso>6&&Math.hypot(P.x-px,P.z-pz)>45){ c.preso=0; c.r=null; continue; }
+    if(c.bravo>0){ c.bravo-=dt; c.vAlvo=0; if(c.bravo>1.2&&!c.buzinou){ c.buzinou=true; aoBuzinarTransito?.(P.x,P.z); } }   // levou encostão: para, buzina e segue
+    c.freioLuz?.(c.vAlvo<c.v-0.4||(c.v<0.3&&c.vAlvo<0.3));
     c.v += Math.sign(c.vAlvo-c.v)*Math.min(Math.abs(c.vAlvo-c.v), (c.vAlvo<c.v?9:3)*dt);
     const antes={r:c.r,i:c.i,dir:c.dir,s:c.s};
     c.s += c.v*dt;
@@ -183,6 +188,7 @@ export function atualizarTransito(dt, px, pz, outros){
 export function baterNoCarro(x,z,impacto){
   let alvo=null, md=9; for(const c of carros){ if(!c.r||!c.obj.visible) continue; const d=Math.hypot(c.obj.position.x-x,c.obj.position.z-z); if(d<md){ md=d; alvo=c; } }
   if(!alvo) return null;
+  if(impacto<9){ alvo.bravo=3; alvo.buzinou=false; alvo.v=0; return null; }   // encostão (até ~32 km/h): só fica bravo, buzina e segue
   alvo.quebrado=40; alvo.forte=alvo.forte||impacto>14; alvo.v=0;
   return alvo;
 }
@@ -199,7 +205,8 @@ export function carroDaRuaPerto(x,z){
 }
 // tira o carro da fila do trânsito e entrega uma cópia dele (o lugar dele na fila renasce longe)
 export function tirarDoTransito(c){
-  const obj=c.obj.clone(), r={ obj, arq:c.arq, policia:c.policia, x:c.obj.position.x, z:c.obj.position.z, h:c.obj.rotation.y };
+  const obj=c.obj.clone(); obj.children.filter(o=>o.isSprite).forEach(o=>obj.remove(o));   // luz de freio: o veículo dirigível cria a dele
+  const r={ obj, arq:c.arq, policia:c.policia, x:c.obj.position.x, z:c.obj.position.z, h:c.obj.rotation.y };
   if(c.giro) obj.children.filter(o=>o.isMesh&&o.geometry.type==='BoxGeometry'&&o.material.isMeshBasicMaterial).forEach(o=>o.visible=true);
   c.r=null; c.obj.visible=false; c.v=0; return r;
 }

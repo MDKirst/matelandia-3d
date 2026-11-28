@@ -255,3 +255,8 @@ export function buzinar(liga, grave=false){
     minhaBuzina={g,os}; }
   else if(!liga&&minhaBuzina){ const b=minhaBuzina; minhaBuzina=null; b.g.gain.setTargetAtTime(0,ctx.currentTime,0.02); for(const o of b.os) o.stop(ctx.currentTime+0.12); }
 }
+
+// buzina de um carro do trânsito perto (dist em metros): o motorista bravo
+export function somBuzinaTransito(dist){
+  if(!ctx||ctx.state!=='running') return; const v=0.14*Math.max(0,1-dist/60); if(v<0.01) return;
+  const t=ctx.currentTime; buzinaLonge(t,v); buzinaLonge(t+0.42+Math.random()*0.1,v); }
