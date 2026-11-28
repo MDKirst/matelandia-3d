@@ -204,6 +204,12 @@ export function carroDaRuaPerto(x,z){
   return md<2.4?m:null;
 }
 // tira o carro da fila do trânsito e entrega uma cópia dele (o lugar dele na fila renasce longe)
+// garagem.js: um carro igual ao do trânsito (só os de uma peça) para recolocar o que ficou guardado.
+// so=true só diz se dá (sem clonar).
+export function moldeDoTransito(arq, so=false){
+  const md=Object.values(moldes).find(md=>md.m.partes.length===1&&md.m.partes[0].arq===arq); if(!md) return null; if(so) return true;
+  const obj=md.cena.clone(); obj.rotation.order='YXZ'; return obj;
+}
 export function tirarDoTransito(c){
   const obj=c.obj.clone(); obj.children.filter(o=>o.isSprite).forEach(o=>obj.remove(o));   // luz de freio: o veículo dirigível cria a dele
   const r={ obj, arq:c.arq, policia:c.policia, x:c.obj.position.x, z:c.obj.position.z, h:c.obj.rotation.y };

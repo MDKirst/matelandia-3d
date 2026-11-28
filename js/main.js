@@ -63,6 +63,7 @@ import { iniciarTransito, atualizarTransito, posicoesTransito, carros, buzinaJog
 import { efeitosVelocidade } from './velocidade.js';
 import { cameraFrontal } from './camfrontal.js';
 import { tocarRadio, nomeRadio } from './radio.js';
+import { aoDescer, restaurarGaragem } from './garagem.js';
 
 // borda visível do mundo
 { const m=new THREE.MeshBasicMaterial({color:0xF97316,transparent:true,opacity:.18,side:THREE.DoubleSide,depthWrite:false}), H=45;
@@ -311,6 +312,7 @@ function trocarVeiculo(){
     aterro.cima=nivel.alto; const era=veic.dirigindo, [x,z,h]=sair(); aterro.cima=false; jogador.position.set(x,alturaNivel(nivel,x,z),z); jogador.visible=true; rumo=h-Math.PI/2;
     if(era.tipo.moto){ descer(jogador); era.obj.rotation.z=0.12; }
     if(era.montaria){ veic.liberar(era); desmontar(era.bicho); }                     // cavalo volta a pastar/passear
+    aoDescer(era);                                                                 // no seu terreno: fica na garagem (garagem.js)
     cam.dist=distAPe;                                                              // câmera volta para perto (a pé)
     $('velo').style.display='none';
   } else {
@@ -501,7 +503,7 @@ carregarCidade().then(async()=>{
   iniciarJornal().catch(e=>console.warn('jornal',e));
   console.info('postes', iniciarCeu());
   progresso('Ligando os motores…');
-  await iniciarVeiculos(); await iniciarTransito(jogador.position.x,jogador.position.z);
+  await iniciarVeiculos(); await iniciarTransito(jogador.position.x,jogador.position.z); restaurarGaragem();
   await iniciarPolicia(lugaresCache);
   pronto(); });
 quadro();

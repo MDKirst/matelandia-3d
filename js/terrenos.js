@@ -368,6 +368,7 @@ async function ligarNuvem(){
   for(const l of lotes) ouvirBlocos(l.id, m=>{ for(const [k,v] of m) if(!valido(k,v)) m.delete(k); if(m.size>6000) return; l.blocos=m; refazer(l); });
 }
 export const lotesMeus=()=>lotes.filter(meu);
+export const meuLoteEm=(x,z)=>{ const l=loteEm(x,z); return l&&meu(l)?l:null; };   // garagem.js
 // para o minimapa e o "ir ao terreno": cantos do lote, centro e um ponto na calçada da frente
 const desenhoLote=l=>{ const c=(u,v)=>[l.A[0]+l.t[0]*u+l.n[0]*v, l.A[1]+l.t[1]*u+l.n[1]*v];
   return { id:l.id, cantos:[c(0,0),c(l.w,0),c(l.w,l.d),c(0,l.d)], centro:c(l.w/2,l.d/2), frente:c(l.w/2,-1.5), esp:l.especial?.tipo||null, ic:ganchos.icone?.(l)||null }; };

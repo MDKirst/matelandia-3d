@@ -41,7 +41,7 @@ const loader = new GLTFLoader(); loader.setMeshoptDecoder(MeshoptDecoder);
 // a moto do jogador fica na frente da oficina dele (negocios.js chama ao achar a oficina)
 let vagaMoto=null;
 export function estacionarMoto(x,z,h){
-  vagaMoto={x,z,h}; const c=frota.find(c=>c.tipo.id==='chopper'); if(!c||c===dirigindo) return;
+  vagaMoto={x,z,h}; const c=frota.find(c=>c.tipo.id==='chopper'); if(!c||c===dirigindo||c.garagem) return;   // guardada na garagem: fica lá
   c.obj.position.set(x,0,z); c.h=h; c.obj.rotation.y=h; c.obj.rotation.z=0.12; c.v=0; c.dano=0; for(const [m,cor] of c.mats) m.color.copy(cor);
 }
 export const frota = [];   // {tipo, obj, h, v, comp, larg}
@@ -232,7 +232,7 @@ export function adotar({obj, arq, x, z, h, esc=1, bicho=null, assento=null}){
   const tam=new THREE.Box3().setFromObject(obj).getSize(new THREE.Vector3());
   obj.rotation.order='YXZ'; obj.position.set(x,0,z); obj.rotation.y=h??ry; scene.add(obj);
   const mats=[]; obj.traverse(o=>{ if(o.isMesh){ o.material=o.material.clone(); mats.push([o.material,o.material.color.clone()]); } });
-  const c={tipo, obj, h:h??ry, v:0, comp:tam.z, larg:tam.x, alt:tam.y, dano:0, quebrado:false, acum:0, queima:0, mats, solto:true};
+  const c={tipo, obj, h:h??ry, v:0, comp:tam.z, larg:tam.x, alt:tam.y, dano:0, quebrado:false, acum:0, queima:0, mats, solto:true, arqRua:base.moto?null:arq};   // arqRua: garagem.js
   if(base.montaria){ Object.assign(c,{ montaria:true, bicho, assento, solto:false, semDano:true }); c.larg=Math.min(c.larg,0.9); frota.push(c); return c; }   // cavalo: some da frota ao desmontar (liberar)
   if(base.moto){ const rodas=prepararRodas(obj); rodas.raio*=esc; Object.assign(c,rodas); c.larg=Math.min(c.larg,0.9); c.assento=URBANA; }
   frota.push(c);
