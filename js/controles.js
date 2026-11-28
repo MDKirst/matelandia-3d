@@ -45,6 +45,7 @@ addEventListener('keydown',e=>{
   if(e.code==='KeyV'&&!e.repeat) pedido.negocio=true;
   if(e.code==='KeyO'&&!e.repeat) pedido.trabalho=true;
   if(e.code==='KeyQ'&&!e.repeat) alternarAtalhos();
+  if((e.code==='KeyI'||e.code==='F1')&&!e.repeat){ e.preventDefault(); alternarAjuda(); }
   if(e.code==='KeyY'&&!e.repeat){ $('status').textContent=alternarSom()?'🔊 Som ligado (Y)':'🔇 Som desligado (Y)'; setTimeout(status,2500); }
   if(e.code==='KeyM'&&!e.repeat) alternarMapa();
   if(e.code==='BracketRight'||e.code==='BracketLeft'){
@@ -103,8 +104,12 @@ $('mapaBtn').addEventListener('click',e=>{ alternarMapa(); e.currentTarget.blur(
 $('atalhoBtn').addEventListener('click',e=>{ alternarAtalhos(); e.currentTarget.blur(); });
 for(const b of document.querySelectorAll('#btns button')) b.addEventListener('click',()=>alternarAtalhos(false));
 $('entBtn').addEventListener('click',e=>{ pedido.entrega=true; e.currentTarget.blur(); });
-$('ajudaBtn').addEventListener('click',e=>{ const fora=document.body.classList.toggle('sem-ajuda'); try{ localStorage.setItem('matelandia3d.ajuda',fora?'0':'1'); }catch(_){} e.currentTarget.blur(); });
-try{ if(localStorage.getItem('matelandia3d.ajuda')!=='1') document.body.classList.add('sem-ajuda'); }catch(_){ document.body.classList.add('sem-ajuda'); }
+// lista de teclas (28/11, Maicon: "coloca para ele sumir e só aparecer quando pedir"): sempre começa fechada;
+// abre/fecha no ⌨ Teclas, na tecla I (ou F1) e fecha ao tocar nela
+export function alternarAjuda(abrir){ document.body.classList.toggle('sem-ajuda', abrir===undefined?undefined:!abrir); }
+document.body.classList.add('sem-ajuda');
+$('ajudaBtn').addEventListener('click',e=>{ alternarAjuda(); e.currentTarget.blur(); });
+$('help').addEventListener('click',e=>{ if(e.target.tagName!=='A') alternarAjuda(false); });
 $('terrBtn').addEventListener('click',e=>{ pedido[e.currentTarget.dataset.acao||'comprar']=true; e.currentTarget.blur(); });
 $('negBtn').addEventListener('click',e=>{ pedido.negocio=true; e.currentTarget.blur(); });
 for(const b of document.querySelectorAll('#acoes button')) b.addEventListener('click',e=>{ pedido.acao=b.dataset.acao; e.currentTarget.blur(); });

@@ -20,7 +20,7 @@
   button,.btn{background:#F97316;border:0;color:#111;font-weight:700;border-radius:7px;padding:7px 10px;font-size:12px;cursor:pointer}
   button.sec{background:#334155;color:#e2e8f0}
   #tp{margin-top:8px;width:100%;box-sizing:border-box;background:#0b0d11;border:1px solid #334155;color:#e2e8f0;border-radius:7px;padding:6px 8px;font-size:12px}
-  #help{top:12px;right:12px;font-size:12px;color:#cbd5e1}
+  #help{top:12px;right:12px;font-size:12px;color:#cbd5e1;max-width:min(760px,calc(100vw - 330px));cursor:pointer}
   #help b{color:#fff}
   #street{position:fixed;right:22px;bottom:34px;text-align:right;font-style:italic;font-weight:800;font-size:clamp(20px,3.2vw,38px);text-shadow:0 2px 0 #000,0 0 12px rgba(0,0,0,.8);pointer-events:none;transition:opacity .4s}
   #street small{display:block;font-size:.42em;font-weight:600;color:#fcd34d;font-style:normal;letter-spacing:.5px}
@@ -169,7 +169,7 @@
   @media (max-width:760px){#home{flex-direction:column-reverse;gap:10px;justify-content:flex-end;overflow:auto;background:rgba(8,10,14,.86)}
     #prev{width:200px;height:240px} #home .ctrl{display:none} #home .sub{margin:8px 0 14px}}
   @media (max-width:900px){#missao,#guia{top:auto;bottom:250px}}
-  @media (max-width:700px){#help{display:none}#mini{width:130px;height:130px}#top{max-width:210px}}
+  @media (max-width:700px){#help{left:12px;right:12px;max-width:none;top:auto;bottom:calc(env(safe-area-inset-bottom,0px) + 150px);max-height:55vh;overflow:auto;z-index:8}#mini{width:130px;height:130px}#top{max-width:210px}}
   /* tela de toque: a ajuda é só de teclado */
   body.sem-ajuda #help{display:none}
   #gps{position:fixed;top:58px;left:50%;transform:translateX(-50%);display:none;text-align:center;background:rgba(12,14,18,.75);border:1px solid rgba(168,85,247,.7);border-radius:12px;padding:6px 16px;pointer-events:none;z-index:2}
@@ -189,10 +189,10 @@
   #mapa .zoom button{width:44px;height:44px;font-size:22px;padding:0}
   @media (max-width:700px){#mapa .topo span{display:none} #mapa .lado{top:auto;bottom:16px;max-width:none;right:70px;flex-direction:row;flex-wrap:wrap} #mapaAtalhos{flex-direction:row;flex-wrap:wrap}}
   @media (max-width:700px){#trofeu{top:236px;left:12px;right:12px;min-width:0;max-width:none} #aviso{font-size:21px;width:calc(100vw - 40px)}}
-  @media (pointer:coarse){#ajudaBtn,#help,#tp,#coord,#status{display:none} #top{padding:8px 10px} #btns{margin-top:6px;gap:5px} #btns button{padding:6px 9px}}
+  @media (pointer:coarse){#tp,#coord,#status{display:none} #top{padding:8px 10px} #btns{margin-top:6px;gap:5px} #btns button{padding:6px 9px}}
   /* celular deitado (tela baixa): painel enxuto e botões reposicionados para nada ficar um em cima do outro */
   @media (max-height:480px){
-    #help,#status,#tp,#coord{display:none}
+    #status,#tp,#coord{display:none} #help{max-height:70vh;overflow:auto}
     #aviso{font-size:20px;top:40%;width:60vw}
     #top{max-width:230px;padding:8px 10px}
     #mini{width:110px;height:110px;bottom:22px}
@@ -324,7 +324,7 @@
   <b>J</b> soco (o Ricardo atira) · <b>K</b> chute<br>
   <b>N</b> entrega (no veículo) · <b>B</b> comprar terreno · <b>C</b> construir · <b>V</b> negócio · <b>O</b> trabalhos<br>
   <b>M</b> mapa/GPS · <b>Y</b> som · <b>[ ]</b> detalhe do satélite · <b>P</b> foto · <b>L</b> meu terreno · <b>Esc</b> menu<br>
-  <b>Enter</b> chat com os jogadores (online) · <b>Q</b> atalhos<br>
+  <b>Enter</b> chat com os jogadores (online) · <b>Q</b> atalhos · <b>I</b> abre/fecha esta lista<br>
   Celular: esquerda anda, direita gira · <a href="manual.html" target="_blank" rel="noopener" style="color:#fcd34d">📖 Manual</a>
 </div>
 
