@@ -28,3 +28,7 @@ classica.glb, custom.glb, esportiva.glb e naked.glb (motos de IA: imagem do Gemi
 Rodas separadas (28/11/2026, pedido do Maicon): suv.glb, picape.glb, caminhonete-policia.glb e viatura-suv.glb
 passaram pelo tools/rodas-carro.mjs (malha cortada em corpo + rodaFE/rodaFD/rodaTE/rodaTD, centro em extras.rodas)
 para as rodas girarem no jogo (js/rodas.js). Os outros carros (5-6 mil triangulos) nao dao para recortar bem.
+
+Pneus das motos (28/11/2026, pedido do Maicon): chopper, trail, urbana, classica, custom, esportiva e naked passaram pelo
+tools/rodas-moto-arrumar.mjs: a borracha feita pela IA (achatada e com textura clara, que piscava branco girando) foi trocada
+por um pneu redondo gerado no script (material "pneu", sem textura); aro e raios continuam os originais.

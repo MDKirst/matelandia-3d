@@ -55,7 +55,7 @@ export async function iniciarCriancas(){
   for(let k=0;k<QTD;k++){
     const obj=bike.scene.clone(true); obj.userData={...bike.scene.userData}; obj.rotation.order='YXZ'; obj.scale.setScalar(esc);
     const cor=new THREE.Color(CORES[k%CORES.length]);
-    obj.traverse(o=>{ if(o.isMesh){ o.material=o.material.clone(); o.material.color.lerp(cor,0.6); o.material.side=THREE.FrontSide; } });
+    obj.traverse(o=>{ if(o.isMesh){ o.material=o.material.clone(); if(o.material.name!=='pneu') o.material.color.lerp(cor,0.6); o.material.side=THREE.FrontSide; } });
     const rodas=prepararRodas(obj); rodas.raio*=esc; obj.userData.esc=esc;
     const m=ok[k%ok.length], boneco=clonarEsqueleto(m.cena), e=(1.22+sorte()*0.2)/m.altura;   // criança de 1,22 a 1,42 m
     boneco.scale.multiplyScalar(e); boneco.position.y=-m.base*e; boneco.traverse(o=>{ if(o.isMesh) o.frustumCulled=false; });

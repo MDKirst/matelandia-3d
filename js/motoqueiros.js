@@ -46,7 +46,7 @@ export async function iniciarMotoqueiros(fala, carregarModelo){
 function montarMoto(b,i){
   const obj=moldeMoto.clone(true); obj.userData={...moldeMoto.userData}; obj.rotation.order='YXZ';
   const cor=new THREE.Color(b.cor);
-  obj.traverse(o=>{ if(o.isMesh){ o.material=o.material.clone(); o.material.color.lerp(cor,0.45); } });
+  obj.traverse(o=>{ if(o.isMesh){ o.material=o.material.clone(); if(o.material.name!=='pneu') o.material.color.lerp(cor,0.45); } });   // pneu fica preto
   const rodas=prepararRodas(obj);
   const m=moldes[(i+BONDES.indexOf(b))%moldes.length], boneco=clonarEsqueleto(m.cena), e=1.8/m.altura;
   boneco.scale.multiplyScalar(e); boneco.position.y=-m.base*e;
