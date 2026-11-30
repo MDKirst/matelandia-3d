@@ -34,7 +34,7 @@ setTimeout(function(){
   #tutorial .tPular{margin-top:8px;font-size:12px;padding:7px 12px}
   body.em-home #tutorial{display:none!important}
   body.em-home #camBtn{display:none!important}   /* 🎥 do celular (camfrontal.js) aparecia por cima da tela inicial */
-  @media (pointer:coarse) and (max-width:700px){#tutorial{top:auto;bottom:calc(env(safe-area-inset-bottom,0px) + 250px)}}
+  @media (pointer:coarse) and (max-width:700px){#tutorial{top:auto;bottom:calc(50% + 34px)}}   /* em pé: acima do 🎥 (meio da tela, à direita) e abaixo do minimapa */
   @media (pointer:coarse) and (max-height:480px){#tutorial{top:8px;width:min(380px,calc(100vw - 300px));padding:8px 36px 8px 12px} #tutorial .tTitulo{font-size:15px} #tutorial .tTexto{font-size:12.5px}}
   /* tela inicial */'''),
 ]}
