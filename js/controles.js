@@ -37,6 +37,7 @@ addEventListener('keydown',e=>{
   if(ACOES[e.code]&&!e.repeat) pedido.acao=ACOES[e.code];
   if(e.code==='KeyJ'&&!e.repeat) pedido.golpe='soco';
   if(e.code==='KeyK'&&!e.repeat) pedido.golpe='chute';
+  if(e.code==='KeyZ'&&!e.repeat) pedido.dancar=true;
   if(e.code==='KeyB'&&!e.repeat) pedido.comprar=true;
   if(e.code==='KeyC'&&!e.repeat) pedido.obra=true;
   if(e.code==='KeyN'&&!e.repeat) pedido.entrega=true;
@@ -113,4 +114,4 @@ $('help').addEventListener('click',e=>{ if(e.target.tagName!=='A') alternarAjuda
 $('terrBtn').addEventListener('click',e=>{ pedido[e.currentTarget.dataset.acao||'comprar']=true; e.currentTarget.blur(); });
 $('negBtn').addEventListener('click',e=>{ pedido.negocio=true; e.currentTarget.blur(); });
 for(const b of document.querySelectorAll('#acoes button')) b.addEventListener('click',e=>{ pedido.acao=b.dataset.acao; e.currentTarget.blur(); });
-for(const b of document.querySelectorAll('#luta button')) b.addEventListener('click',e=>{ if(b.dataset.pulo) pedido.pulo=true; else pedido.golpe=b.dataset.golpe; e.currentTarget.blur(); });
+for(const b of document.querySelectorAll('#luta button')) b.addEventListener('click',e=>{ if(b.dataset.pulo) pedido.pulo=true; else if(b.dataset.danca) pedido.dancar=true; else pedido.golpe=b.dataset.golpe; e.currentTarget.blur(); });

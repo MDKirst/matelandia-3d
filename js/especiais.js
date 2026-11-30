@@ -13,6 +13,7 @@ import { membros, mirar } from './moto.js';
 import { LEVE } from './config.js';
 import { iniciarPostoVida, atualizarPostoVida } from './posto-vida.js';
 import { musicaBalada } from './som.js';
+import { emprestarDancas } from './dancas.js';
 
 const MAX_HORAS=8;
 const lamb=c=>new THREE.MeshLambertMaterial({color:c});
@@ -159,29 +160,36 @@ export function iniciarEspeciais(){
   return prontos.length;
 }
 /* ───────── gente na balada: carrega só quando o jogador chega perto ─────────
-   3 pilotos Mixamo com as danças prontas (Danca1–3) + bonecos Quaternius com dança feita aqui (braços
-   apontados no ritmo pelo mesmo mirar() da moto, corpo pulando e girando). DJ e atendente usam 'mexer'. */
-const MIXAMO=['piloto-estradeiro','piloto-gladius','piloto-ludwick'];
-const QUATERNIUS=['female-casual','female-jeans','male-casual','female-tank-top','male-shirt','female-casual-2-24','male-casual-hoodie-24','female-alternative','male-beach-24'];
+   29/11: os moradores realistas (todos com esqueleto do Mixamo) dançam danças de verdade do pacote dancas.glb
+   (js/dancas.js), cada um a sua, trocando de dança a cada 8–18 s com transição suave. Quem não tiver o esqueleto
+   do Mixamo (ou se o pacote não baixar) cai na dança feita aqui (braços pelo mirar() da moto). */
+const PISTA=['female-casual','male-casual','female-jeans','male-shirt','female-tank-top','male-casual-hoodie-24','female-alternative',
+  'male-beach-24','female-casual-2-24','male-long-sleeve','female-worker-24','male-casual-2-24','female-suit-24','male-worker-24'];
 const sorte=()=>Math.random();
 async function encherBalada(p){
   const B=p.balada, [PX0,PX1,PZ0,PZ1]=B.pista, gente=[], nPista=LEVE?5:12;
-  const nomes=[...MIXAMO.slice(0,LEVE?1:3), ...QUATERNIUS].slice(0,nPista);
-  const extras=[['male-punk-24','dj'],['female-formal-24','bar'],['female-dress','palco'],['female-jeans','palco']];
+  const nomes=[...PISTA].sort(()=>sorte()-0.5).slice(0,nPista);
+  const extras=[['male-punk-24','dj'],['female-formal-24','bar'],['female-dress','palco'],['female-tank-top','palco']];
   const moldes=await Promise.all([...nomes,...extras.map(e=>e[0])].map(carregarModelo));
-  const por=(m,alt)=>{ const obj=clonarEsqueleto(m.cena), e=alt/m.altura; obj.scale.multiplyScalar(e); obj.position.y=-m.base*e; obj.traverse(o=>{ if(o.isMesh) o.frustumCulled=false; });
+  const por=async(m,alt)=>{ const obj=clonarEsqueleto(m.cena), e=alt/m.altura; obj.scale.multiplyScalar(e); obj.position.y=-m.base*e; obj.traverse(o=>{ if(o.isMesh) o.frustumCulled=false; });
     const corpo=new THREE.Group(); corpo.add(obj); p.l.grupo.add(corpo); const mixer=new THREE.AnimationMixer(obj), acoes={}; for(const [n,c] of Object.entries(m.anims)) acoes[n]=mixer.clipAction(c);
-    return { corpo, obj, mixer, acoes, alt }; };
-  const tocar=(d,nome)=>{ const a=d.acoes[nome]||d.acoes.parado||d.acoes.Idle; if(a){ a.reset().play(); a.time=sorte()*3; } };
-  nomes.forEach((n,i)=>{ const m=moldes[i]; if(!m) return; const d=por(m,1.62+sorte()*0.2);
-    d.x=PX0+1.2+sorte()*(PX1-PX0-2.4); d.z=PZ0+1.2+sorte()*(PZ1-PZ0-2.4); d.y=0.1; d.rumo=sorte()*0.8-0.4; d.ph=sorte()*6.28; d.tipo=MIXAMO.includes(n)?'mixamo':'quat';
-    if(d.tipo==='mixamo') tocar(d,['Danca1','Danca2','Danca3'][i%3]); else { tocar(d,'parado'); d.r=membros(d.obj); d.estilo=i%3; }
-    gente.push(d); });
-  extras.forEach(([n,papel],k)=>{ const m=moldes[nomes.length+k]; if(!m) return; const d=por(m,papel==='palco'?1.68:1.72);
-    if(papel==='dj'){ d.x=15; d.z=21.1; d.y=1.0; d.rumo=Math.PI; tocar(d,'mexer'); }
-    if(papel==='bar'){ d.x=3.0; d.z=12.5; d.y=0; d.rumo=Math.PI/2; tocar(d,'mexer'); }
-    if(papel==='palco'){ d.x=k===2?10.6:19.4; d.z=20.8; d.y=1.35; d.rumo=Math.PI; tocar(d,'parado'); d.tipo='quat'; d.r=membros(d.obj); d.estilo=3; d.ph=k; }
-    d.papel=papel; gente.push(d); });
+    const dancas=await emprestarDancas(obj,mixer); Object.assign(acoes,dancas);
+    return { corpo, obj, mixer, acoes, alt, dancas:Object.keys(dancas) }; };
+  const tocar=(d,nome,fade=0)=>{ const a=d.acoes[nome]||d.acoes.parado||d.acoes.Idle; if(!a||a===d.atual) return;
+    if(d.atual&&fade) d.atual.fadeOut(fade); a.reset(); if(fade) a.fadeIn(fade); a.play(); if(!fade) a.time=sorte()*a.getClip().duration; d.atual=a; };
+  // cada um começa numa dança diferente da do vizinho (sorteio sem repetir enquanto der)
+  let baralho=[]; const proxima=d=>{ if(!baralho.length) baralho=[...d.dancas].sort(()=>sorte()-0.5); let n=baralho.pop(); if(d.atual?.getClip().name===n&&d.dancas.length>1) n=baralho.pop()||d.dancas[0]; return n; };
+  const dancar0=(d,fade)=>{ d.tDanca=8+sorte()*10; tocar(d,proxima(d),fade); };
+  for(let i=0;i<nomes.length;i++){ const m=moldes[i]; if(!m) continue; const d=await por(m,1.62+sorte()*0.2);
+    d.x=PX0+1.2+sorte()*(PX1-PX0-2.4); d.z=PZ0+1.2+sorte()*(PZ1-PZ0-2.4); d.y=0.1; d.rumo=sorte()*0.8-0.4; d.ph=sorte()*6.28;
+    if(d.dancas.length){ d.tipo='mixamo'; d.trocar=dancar0; dancar0(d,0); } else { d.tipo='quat'; tocar(d,'parado'); d.r=membros(d.obj); d.estilo=i%3; }
+    gente.push(d); }
+  for(let k=0;k<extras.length;k++){ const [n,papel]=extras[k], m=moldes[nomes.length+k]; if(!m) continue; const d=await por(m,papel==='palco'?1.68:1.72);
+    if(papel==='dj'){ d.x=15; d.z=21.1; d.y=1.0; d.rumo=Math.PI; tocar(d,d.acoes['d:palmas']?'d:palmas':'mexer'); }
+    if(papel==='bar'){ d.x=3.0; d.z=12.5; d.y=0; d.rumo=Math.PI/2; tocar(d,d.acoes.mexer?'mexer':'parado'); }
+    if(papel==='palco'){ d.x=k===2?10.6:19.4; d.z=20.8; d.y=1.35; d.rumo=Math.PI; d.ph=k;
+      if(d.dancas.length){ d.tipo='mixamo'; d.trocar=dancar0; dancar0(d,0); } else { tocar(d,'parado'); d.tipo='quat'; d.r=membros(d.obj); d.estilo=3; } }
+    d.papel=papel; gente.push(d); }
   for(const d of gente){ d.corpo.position.set(d.x,d.y,d.z); d.corpo.rotation.y=d.rumo; d.corpo.traverse(o=>o.layers.enable(1)); }   // camada 1: à noite são redesenhados claros (ceu.realcar), como o jogador
   // ninguém atravessa quem está dançando
   const antes=p.l.ocupaEsp; p.l.ocupaEsp=(u,v)=>antes(u,v)||gente.some(d=>d.papel!=='bar'&&d.papel!=='dj'&&d.papel!=='palco'&&Math.abs(u-d.x)<0.35&&Math.abs(v-d.z)<0.35);
@@ -190,6 +198,8 @@ async function encherBalada(p){
 const V=new THREE.Vector3(), V2=new THREE.Vector3();
 function dancar(d,t,dt){
   d.mixer.update(dt);
+  if(d.tipo==='mixamo'&&d.trocar){ d.tDanca-=dt; if(d.tDanca<=0) d.trocar(d,0.6);              // troca de dança no meio da música
+    d.corpo.rotation.y=d.rumo+Math.sin(t*0.15+d.ph)*0.5; return; }                             // vai virando devagar pela pista
   if(d.tipo!=='quat') return;
   const w=124/60*Math.PI*2, k=d.alt/1.75, forte=d.estilo===3?1.4:1, pulo=Math.abs(Math.sin(w*t/2+d.ph));
   d.corpo.position.y=d.y+0.07*forte*pulo;

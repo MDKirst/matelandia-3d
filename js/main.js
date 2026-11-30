@@ -7,7 +7,7 @@ import { toLL, toXZ, LX0, LZ0, LX1, LZ1 } from './geo.js';
 import { ANDAR, CORRER } from './config.js';
 import { satelite } from './satelite.js';
 import { ruas, predios, carregarCidade, status } from './cidade.js';
-import { jogador, suporte, av, animar, animarGolpe } from './avatar.js';
+import { jogador, suporte, av, animar, animarGolpe, proximaDanca, nomeDanca } from './avatar.js';
 import { tecla, cam, toque, pedido } from './controles.js';
 import { bloqueado, ruaMaisProxima, pontoLivre, somarBloqueio } from './mundo.js';
 import { aterro, atualizarNivel, alturaNivel, perfil, bloqueioAterro } from './aterro.js';
@@ -127,7 +127,7 @@ function bateNoCavalo(c,x,z,h){
     if(Math.abs(dx*fx+dz*fz)<c.comp/2+0.9&&Math.abs(dx*ex+dz*ez)<c.larg/2+0.5&&Math.hypot(bx-x,bz-z)<Math.hypot(bx-p.x,bz-p.z)) return true; }
   return false;
 }
-let lugaresCache=[], gesto=0, estadoAPe='parado', camRua=[9,0.42];
+let lugaresCache=[], gesto=0, danca=null, estadoAPe='parado', camRua=[9,0.42];
 const TOQUE=matchMedia('(pointer:coarse)').matches;
 // celular: os botões do painel sem as teclas do teclado ("Foto (P)" → "Foto")
 if(TOQUE) for(const b of document.querySelectorAll('#btns button')) b.textContent=b.textContent.replace(/\s*\([^)]*\)\s*$/,'');
@@ -165,6 +165,11 @@ function aPe(dt){
   jogador.rotation.y=rumo; suporte.rotation.order='YXZ'; suporte.rotation.y=av.giroExtra;
   suporte.rotation.x=-vida.queda*Math.PI/2; suporte.position.y=vida.queda*0.12+pulo.y;   // pulando sobe; desmaiado: deitado de costas
   if(gesto>0){ gesto-=dt; if(estado==='parado') estado='acenar'; }       // acenando para alguém
+  if(pedido.dancar){ pedido.dancar=false;                                    // Z / 💃: começa a dançar ou troca de dança
+    if(estado==='parado'&&!golpe.tipo) proximaDanca().then(n=>{ danca=n;
+      if(n){ $('status').textContent='💃 '+nomeDanca(n)+' (Z troca · ande para parar)'; setTimeout(status,2500); } else avisarTerreno('Este personagem não sabe dançar'); }); }
+  if(danca&&(estado!=='parado'||golpe.tipo||vida.caido>0||detido>0||pulo.y>0)) danca=null;   // andou, apanhou ou pulou: para
+  if(danca) estado=danca;
   estadoAPe=estado;
   animar(estado); if(av.mixer) av.mixer.update(dt);
   if(golpe.tipo&&!animarGolpe(golpe.tipo, golpe.seq)) poseGolpe(suporte, golpe.tipo, golpe.t/DUR[golpe.tipo], Math.sin(rumo), Math.cos(rumo));

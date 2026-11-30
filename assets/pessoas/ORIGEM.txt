@@ -20,3 +20,6 @@ movimentos da pasta jogo/GDB, 16/11/2026. O policial tambem e o guarda que desce
 fortao.glb ("Fortão", lutador, 19/11/2026): imagem por IA (do Maicon) -> 3D por IA (Fortão.glb do Maicon) -> preparado no Blender
 (só a malha, 1,80 m) -> esqueleto e golpes no Mixamo (Maicon: Fight Idle, Punching Bag, Fist Fight A, Hook) + movimentos da
 pasta jogo/GDB. Montado por tools/fbx-para-glb-luta.mts: cada soco é um recorte de ~0,55 s do clipe do Mixamo (Soco..Soco4).
+
+dancas.glb (29/11/2026): 27 dancas do Mixamo (Adobe) baixadas pela conta do Maicon, Without Skin, 30 fps (originais em
+jogo/GDB/dancas e jogo/GDB) -> tools/dancas-glb.mts: so o giro dos ossos mixamorig*, sem malha e sem andar do quadril.

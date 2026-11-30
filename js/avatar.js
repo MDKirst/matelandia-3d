@@ -9,6 +9,7 @@ import { status } from './cidade.js';
 import { ALTURA_AVATAR, AVATAR_PADRAO } from './config.js';
 import { DUR } from './luta.js';
 import { acharArma } from './tiro.js';
+import { emprestarDancas, nomeDanca } from './dancas.js';
 
 export const jogador = new THREE.Group(); scene.add(jogador);
 const sombra = new THREE.Mesh(new THREE.CircleGeometry(0.45,24).rotateX(-Math.PI/2), new THREE.MeshBasicMaterial({color:0,transparent:true,opacity:.35,depthWrite:false}));
@@ -44,7 +45,7 @@ function carregarGLB(buf){
     m.position.set(-centro.x*esc,-cx.min.y*esc,-centro.z*esc); m.scale.multiplyScalar(esc);
     m.traverse(o=>{ if(o.isMesh) o.frustumCulled=false; });
     suporte.clear(); suporte.add(m); av.boneco=null;
-    av.mixer=null; av.acoes={}; av.acaoAtual=null; av.golpes={}; av.golpeSeq=null;
+    av.mixer=null; av.acoes={}; av.acaoAtual=null; av.golpes={}; av.golpeSeq=null; av.dancas=[]; av.danca=-1; av.dancasProntas=false;
     av.arma=acharArma(m); botaoArma();
     if(gltf.animations.length){
       const mixer=av.mixer=new THREE.AnimationMixer(m);
@@ -56,6 +57,7 @@ function carregarGLB(buf){
       av.acoes={parado:A(parado), andar:A(andar||correr||unico), correr:A(correr||andar||unico), acenar:A(acena)};   // acenar: só quem tem o gesto
       av.golpes=acoesDeGolpe(mixer,gltf.animations);
       if((!av.golpes.soco.length||!av.golpes.chute.length)&&m.getObjectByName('mixamorigHips')) emprestarGolpes(m,mixer);
+      av.modelo=m;
     }
   },err=>{ console.error(err); $('status').textContent='Erro ao ler o GLB: '+(err.message||err); });
 }
@@ -93,6 +95,16 @@ export function animarGolpe(tipo, seq){
   return true;
 }
 
+// dançar (29/11): cada toque no Z / 💃 passa para a próxima dança do pacote; devolve o nome do clipe (ou null)
+// o pacote (1,6 MB) só baixa na primeira vez que o jogador dança
+export async function proximaDanca(){
+  if(!av.mixer) return null;
+  if(!av.dancasProntas){ const mx=av.mixer, d=await emprestarDancas(av.modelo,mx); if(av.mixer!==mx) return null;
+    Object.assign(av.acoes,d); av.dancas=Object.keys(d); av.dancasProntas=true; }
+  if(!av.dancas.length) return null;
+  av.danca=(av.danca+1)%av.dancas.length; return av.dancas[av.danca];
+}
+export { nomeDanca };
 // botão 👊 do celular vira 🔫 com personagem armado
 function botaoArma(){ const b=document.querySelector('#luta [data-golpe="soco"]'); if(!b) return;
   b.textContent=av.arma?'🔫':'👊'; b.title=av.arma?'Atirar (J)':'Soco (J)'; }

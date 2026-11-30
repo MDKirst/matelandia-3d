@@ -10,6 +10,7 @@ import { clone as clonarEsqueleto } from 'three/addons/utils/SkeletonUtils.js';
 import { scene, $ } from './cena.js';
 import { DUR, poseGolpe, barraSprite, pintarBarra } from './luta.js';
 import { acoesDeGolpe, velocidadeGolpe } from './avatar.js';
+import { emprestarDancas } from './dancas.js';
 import { ALCANCE, naMira, desenharTiro, bocaDaArma } from './tiro.js';
 import { somTiro } from './som.js';
 import { lerPersonagemInfo, baixarPersonagem, hashDe } from './nuvem.js';
@@ -142,7 +143,7 @@ async function vestir(o,pid){
   const b=clonarEsqueleto(g.scene); b.updateMatrixWorld(true);
   const box=new THREE.Box3().setFromObject(b,true), e=1.75/((box.max.y-box.min.y)||1.75); b.scale.multiplyScalar(e);
   b.position.y=-box.min.y*e; b.traverse(m=>{ if(m.isMesh) m.frustumCulled=false; });
-  o.grupo.add(b); o.boneco=b; o.mixer=new THREE.AnimationMixer(b); o.acoes={}; o.atual=null;
+  o.grupo.add(b); o.boneco=b; o.mixer=new THREE.AnimationMixer(b); o.acoes={}; o.atual=null; o.dancou=0;
   const achar=re=>g.animations.find(a=>re.test(a.name));
   const A=c=>c?o.mixer.clipAction(c):null;
   o.acoes={ parado:A(achar(/^parado$|idle/i)), andar:A(achar(/^andar$|walk/i)), correr:A(achar(/^correr$|run/i)), acenar:A(achar(/acenar|wave|clap/i)) };
@@ -174,7 +175,8 @@ export function atualizarOnline(dt){
       const lg=o.golpe&&o.golpes&&Object.hasOwn(o.golpes,o.golpe.tipo)?o.golpes[o.golpe.tipo]:null;                      // golpe do Mixamo (quem tem): toca no lugar da pose por código
       if(Array.isArray(lg)&&lg.length&&!o.golpe.a){ const x=o.golpe.a=lg[Math.abs(o.gSeq|0)%lg.length]; x.timeScale=velocidadeGolpe(x,o.golpe.tipo);
         if(o.atual&&o.atual!==x) o.atual.fadeOut(0.08); x.reset().fadeIn(0.08).play(); o.atual=x; }
-      const n=o.q>0?o.acoes.parado:(o.acoes[a.a]||o.acoes.parado); if(n&&n!==o.atual&&!(o.atual?.golpe&&o.atual.isRunning())){ if(o.atual) o.atual.fadeOut(0.25); n.reset().fadeIn(0.25).play(); o.atual=n; } o.mixer.update(dt);
+      if(typeof a.a==='string'&&a.a.startsWith('d:')&&!o.dancou){ const mx=o.mixer; o.dancou=1; emprestarDancas(o.boneco,mx).then(d=>{ if(o.mixer===mx) Object.assign(o.acoes,d); }); }   // dançando (Z): baixa as danças na 1ª vez
+      const n=o.q>0?o.acoes.parado:((typeof a.a==='string'&&Object.hasOwn(o.acoes,a.a)&&o.acoes[a.a])||o.acoes.parado); if(n&&n!==o.atual&&!(o.atual?.golpe&&o.atual.isRunning())){ if(o.atual) o.atual.fadeOut(0.25); n.reset().fadeIn(0.25).play(); o.atual=n; } o.mixer.update(dt);
       if(o.atira>0&&(o.atira-=dt)<=0){ const fx=Math.sin(o.r), fz=Math.cos(o.r); desenharTiro(bocaDaArma(o.boneco,fx,fz),fx,fz);   // tiro de outro jogador: clarão e som
         const [mx,mz]=minhaPos(), dd=Math.hypot(o.x-mx,o.z-mz); if(dd<90) somTiro(dd); }
       if(o.golpe){ o.golpe.t+=dt; const T=o.golpe.t/DUR[o.golpe.tipo]; if(T>=1) o.golpe=null; else if(!o.golpe.a) poseGolpe(o.boneco,o.golpe.tipo,T,Math.sin(o.r),Math.cos(o.r)); } }
