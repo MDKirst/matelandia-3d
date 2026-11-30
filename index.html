@@ -125,6 +125,19 @@
   #manchete.on{opacity:1;transform:translate(-50%,0)}
   @media (max-width:900px){#trabalho{top:auto;bottom:250px}}
   @media (max-height:480px){#trabalho{top:8px;bottom:auto;padding:5px 12px}}
+  /* tutorial (js/tutorial.js): cartão no alto, não bloqueia o jogo */
+  #tutorial{position:fixed;top:12px;left:50%;transform:translateX(-50%);width:min(420px,calc(100vw - 24px));box-sizing:border-box;display:none;
+    background:rgba(12,14,18,.9);border:1px solid rgba(249,115,22,.75);border-radius:14px;padding:12px 40px 12px 14px;z-index:6;box-shadow:0 6px 24px rgba(0,0,0,.5)}
+  #tutorial .tPasso{font-size:11px;letter-spacing:1px;text-transform:uppercase;color:#fdba74}
+  #tutorial .tTitulo{font-size:17px;font-weight:800;margin:2px 0 4px}
+  #tutorial .tTexto{font-size:14px;line-height:1.45;color:#e2e8f0}
+  #tutorial .tTexto b{color:#fcd34d}
+  #tutorial .tFechar{position:absolute;top:4px;right:4px;width:40px;height:40px;padding:0;border-radius:50%;background:#334155;color:#e2e8f0;font-size:15px}
+  #tutorial .tPular{margin-top:8px;font-size:12px;padding:7px 12px}
+  body.em-home #tutorial{display:none!important}
+  body.em-home #camBtn{display:none!important}   /* 🎥 do celular (camfrontal.js) aparecia por cima da tela inicial */
+  @media (pointer:coarse) and (max-width:700px){#tutorial{top:auto;bottom:calc(50% + 34px)}}   /* em pé: acima do 🎥 (meio da tela, à direita) e abaixo do minimapa */
+  @media (pointer:coarse) and (max-height:480px){#tutorial{top:8px;width:min(380px,calc(100vw - 300px));padding:8px 36px 8px 12px} #tutorial .tTitulo{font-size:15px} #tutorial .tTexto{font-size:12.5px}}
   /* tela inicial */
   #home{position:fixed;inset:0;display:flex;align-items:center;justify-content:center;gap:28px;padding:24px;box-sizing:border-box;
     background:linear-gradient(90deg,rgba(8,10,14,.92) 0%,rgba(8,10,14,.72) 45%,rgba(8,10,14,.25) 100%);z-index:10;transition:opacity .35s}
@@ -138,7 +151,26 @@
   #home .jogar:disabled{opacity:.5;cursor:wait}
   #home .ctrl{margin-top:22px;font-size:12.5px;color:#94a3b8;line-height:1.7}
   #home .ctrl b{color:#e2e8f0}
-  #home .manual{display:inline-block;margin-top:12px;color:#fcd34d;font-weight:700;font-size:14px;text-decoration:none}
+  #home .manual{display:inline-block;margin-top:12px;color:#fcd34d;font-weight:700;font-size:14px;text-decoration:none;padding:4px 0}
+  #home .links{display:flex;flex-wrap:wrap;gap:0 16px}
+  #home .rotulo{font-size:12px;letter-spacing:1px;text-transform:uppercase;color:#94a3b8}
+  #home .opcoes{display:flex;flex-direction:column;gap:8px;margin-top:16px;max-width:360px}
+  #home .opcoes label{display:flex;gap:9px;align-items:flex-start;font-size:14px;color:#e2e8f0;cursor:pointer}
+  #home .opcoes input{margin-top:3px;width:18px;height:18px;flex:none;accent-color:#F97316}
+  #home .opcoes small{display:block;color:#94a3b8;font-size:12px;line-height:1.4}
+  #home .ctrlToque{display:none;margin-top:16px;font-size:13px;color:#94a3b8;line-height:1.6}
+  #home .ctrlToque b{color:#e2e8f0}
+  @media (pointer:coarse){#home .ctrl{display:none} #home .ctrlToque{display:block}}
+  #home .barraCarga{height:6px;max-width:320px;border-radius:3px;background:rgba(255,255,255,.1);overflow:hidden;margin-top:6px}
+  #home .barraCarga i{display:block;height:100%;width:0;background:#F97316;border-radius:3px;transition:width .4s}
+  #home .barraCarga.ativa i{background:linear-gradient(90deg,#F97316,#fcd34d,#F97316);background-size:200% 100%;animation:carga 1.2s linear infinite}
+  #home .barraCarga.pronta{display:none}
+  #home .carrega:empty{min-height:0}
+  #home .barraCarga.erro i{background:#ef4444;animation:none}
+  @keyframes carga{to{background-position:-200% 0}}
+  #home .carregaAcoes{display:flex;flex-wrap:wrap;gap:8px;margin-top:8px}
+  #home .carregaAcoes:empty{display:none}
+  #home .carregaAcoes button{font-size:14px;padding:9px 14px;border-radius:9px}
   #home .manual:hover{text-decoration:underline}
   #home .jogador{margin:0 0 14px;display:flex;flex-direction:column;gap:8px;max-width:320px}
   #home .jogador input[type=text],#nomeJog{background:#0b0d11;border:1px solid #334155;color:#e2e8f0;border-radius:9px;padding:10px 12px;font-size:15px}
@@ -158,7 +190,8 @@
   #chatBtn{display:none}
   body.em-home #chat{display:none!important}
   @media (max-width:700px){#chat{bottom:160px}}
-  #home .carrega{margin-top:10px;font-size:12px;color:#fcd34d;min-height:16px}
+  #home .carrega{margin-top:10px;font-size:13px;color:#fcd34d;min-height:18px;max-width:360px;line-height:1.45}
+  #home .carrega.erro{color:#fca5a5}
   #escolha{display:flex;flex-direction:column;align-items:center;background:rgba(15,23,42,.6);border:1px solid rgba(255,255,255,.08);border-radius:16px;padding:14px 14px 16px}
   #escolha .titulo{font-size:12px;letter-spacing:2px;color:#94a3b8;text-transform:uppercase}
   #prev{width:260px;height:330px;display:block}
@@ -167,7 +200,10 @@
   #nomePers{min-width:150px;text-align:center;font-weight:800;font-size:17px}
   #nomePers small{display:block;color:#94a3b8;font-weight:500;font-size:11px}
   @media (max-width:760px){#home{flex-direction:column-reverse;gap:10px;justify-content:flex-end;overflow:auto;background:rgba(8,10,14,.86)}
-    #prev{width:200px;height:240px} #home .ctrl{display:none} #home .sub{margin:8px 0 14px}}
+    #prev{width:200px;height:240px} #home .ctrl{display:none} #home .ctrlToque{display:block} #home .sub{margin:8px 0 14px}
+    #home .lado{max-width:100%;width:100%} #home h1{font-size:44px} #home .jogar{width:100%;max-width:320px}}
+  @media (max-height:520px) and (orientation:landscape){#home{align-items:flex-start;overflow:auto} #prev{width:170px;height:200px}
+    #home h1{font-size:40px} #home .sub{margin:6px 0 10px;font-size:13px} #home .opcoes{margin-top:10px}}
   @media (max-width:900px){#missao,#guia{top:auto;bottom:250px}}
   @media (max-width:700px){#help{left:12px;right:12px;max-width:none;top:auto;bottom:calc(env(safe-area-inset-bottom,0px) + 150px);max-height:55vh;overflow:auto;z-index:8}#mini{width:130px;height:130px}#top{max-width:210px}}
   /* tela de toque: a ajuda é só de teclado */
@@ -306,6 +342,7 @@
     <button id="trofeuBtn" class="sec">🏆</button>
     <button id="trabBtn" class="sec">💼 Trabalho (O)</button>
     <button id="jornalBtn" class="sec" aria-label="Jornal da cidade">📰 Jornal</button>
+    <button id="tutBtn" class="sec" title="Rever o tutorial do começo">🎓 Tutorial</button>
     <button id="ajudaBtn" class="sec" title="Mostrar ou esconder a lista de teclas">⌨ Teclas</button>
   </div>
   <input id="tp" placeholder="Ir para: lat, lon  (Enter)">
@@ -319,7 +356,7 @@
 <div id="help" class="panel">
   <b>WASD / setas</b> andar · <b>Shift</b> correr<br>
   <b>Arrastar mouse</b> girar câmera · <b>Scroll</b> zoom<br>
-  <b>E</b> entrar/sair do veículo · <b>Espaço</b> freio de mão (com volante virado: drift) · <b>H</b> buzina · <b>R</b> rádio do carro (fora do carro: câmera frontal; no carro ela fica no <b>T</b>) · <b>W W</b> empinar a moto · a cavalo: <b>W</b> passo, <b>Shift</b> esporeia (trote, galope), <b>S</b> para, <b>W W</b> empina<br>
+  <b>E</b> entrar/sair do veículo · <b>Espaço</b> pular (a pé) / freio de mão (com volante virado: drift) · <b>H</b> buzina · <b>R</b> rádio do carro (fora do carro: câmera frontal; no carro ela fica no <b>T</b>) · <b>W W</b> empinar a moto · a cavalo: <b>W</b> passo, <b>Shift</b> esporeia (trote, galope), <b>S</b> para, <b>W W</b> empina<br>
   <b>T</b> conversar · <b>G</b> cumprimentar · <b>H</b> seguir · <b>X</b> assustar<br>
   <b>J</b> soco (o Ricardo atira) · <b>K</b> chute · <b>Z</b> dançar (de novo troca a dança)<br>
   <b>N</b> entrega (no veículo) · <b>B</b> comprar terreno · <b>C</b> construir · <b>V</b> negócio · <b>O</b> trabalhos<br>
@@ -343,6 +380,8 @@
   <div class="lado"><div id="mapaAtalhos"></div><button id="mapaLimpar" class="sec">Tirar destino</button></div>
   <div class="zoom"><button id="mapaMais" class="sec" aria-label="Aproximar">＋</button><button id="mapaMenos" class="sec" aria-label="Afastar">－</button></div>
 </div>
+<div id="tutorial" role="dialog" aria-label="Tutorial"><button class="tFechar" aria-label="Fechar o tutorial">✕</button>
+  <div class="tPasso"></div><div class="tTitulo"></div><div class="tTexto"></div><button class="tPular sec">Pular tutorial</button></div>
 <div id="guia"><div id="guiaTxt">🏠 Seu terreno</div><div id="guiaSeta">⬆</div><div id="guiaDist"></div></div>
 <div id="aviso"></div>
 <div id="trofeu"></div>
@@ -364,21 +403,27 @@
   <div class="lado">
     <h1>Matelândia <span>3D</span></h1>
     <div class="sub">Ande, dirija e explore Matelândia&nbsp;-&nbsp;PR com as ruas, os prédios e o satélite de verdade.</div>
-    <div class="jogador"><input id="nomeJog" maxlength="16" placeholder="Seu nome no jogo" autocomplete="off">
-      <label><input id="onlineJog" type="checkbox" checked> Jogar online (ver outros jogadores)</label>
-      <label><input id="leveJog" type="checkbox"> Modo leve (celular fraco: menos gente e carros, imagem mais simples)</label>
-      <div id="conta"></div></div>
+    <div class="jogador"><label class="rotulo" for="nomeJog">Seu nome no jogo</label>
+      <input id="nomeJog" maxlength="16" placeholder="Ex.: Maria" autocomplete="off"></div>
     <button id="jogar" class="jogar" disabled>Carregando…</button>
-    <div class="carrega" id="carrega"></div>
-    <a class="manual" href="manual.html" target="_blank" rel="noopener">📖 Manual do jogador</a>
-    <a class="manual" href="oficina.html" target="_blank" rel="noopener" style="margin-left:14px">🧍 Criar meu personagem</a>
+    <div class="carrega" id="carrega" role="status" aria-live="polite"></div>
+    <div class="barraCarga" id="barraCarga" aria-hidden="true"><i></i></div>
+    <div class="carregaAcoes" id="carregaAcoes"></div>
+    <div class="opcoes">
+      <label><input id="onlineJog" type="checkbox" checked><span><b>Jogar online</b><small>Você vê e encontra outros jogadores na cidade (precisa de internet).</small></span></label>
+      <label><input id="leveJog" type="checkbox"><span><b>Modo leve</b><small>Para celular ou computador mais fraco: menos gente e carros, imagem mais simples. A página recarrega ao marcar.</small></span></label>
+    </div>
+    <div id="conta"></div>
+    <div class="links"><a class="manual" href="manual.html" target="_blank" rel="noopener">📖 Manual do jogador</a>
+      <a class="manual" href="oficina.html" target="_blank" rel="noopener">🧍 Criar meu personagem</a></div>
     <div class="ctrl">
-      <b>WASD</b> andar · <b>Shift</b> correr · <b>E</b> entrar no veículo<br>
-      <b>T</b> conversar · <b>G</b> cumprimentar · <b>H</b> chamar para seguir · <b>X</b> assustar<br>
-      <b>N</b> entregas · <b>O</b> trabalhos · <b>B</b> comprar terreno · <b>C</b> construir · <b>V</b> abrir negócio<br>
-      <b>L</b> ir ao meu terreno · <b>P</b> foto · <b>J</b> soco (Ricardo: tiro) · <b>K</b> chute · <b>Z</b> dançar<br>
-      <b>Mouse</b> girar a câmera · <b>Scroll</b> zoom · <b>M</b> mapa · <b>Y</b> som · <b>Esc</b> volta a esta tela<br>
-      Celular: lado esquerdo anda, lado direito gira
+      <b>WASD</b> ou <b>setas</b> andar · <b>Shift</b> correr · <b>E</b> entrar/sair do veículo<br>
+      <b>Arrastar o mouse</b> girar a câmera · <b>M</b> mapa · <b>Esc</b> volta a esta tela<br>
+      Todos os comandos: tecla <b>I</b> no jogo ou o Manual
+    </div>
+    <div class="ctrlToque">
+      <b>Lado esquerdo</b> da tela: arraste para andar · <b>lado direito</b>: arraste para girar a câmera<br>
+      Os botões da tela entram no veículo, pulam e lutam · todos os comandos no Manual
     </div>
   </div>
   <div id="escolha">
@@ -393,6 +438,18 @@
 </div>
 <div id="attr">Imagens © Esri, Maxar, Earthstar Geographics · Dados de ruas e prédios © colaboradores do OpenStreetMap · Prédios e lojas © Overture Maps Foundation</div>
 
+<script>
+/* reserva (29/11): se os módulos do jogo nem chegarem a rodar (internet caiu, rede bloqueia o CDN do three.js…),
+   a tela inicial não fica presa em "Carregando…": depois de 40 s avisa e oferece tentar de novo / modo leve.
+   home.js marca window.__matelandiaHome quando carrega. */
+setTimeout(function(){
+  if(window.__matelandiaHome) return;
+  var c=document.getElementById('carrega'), a=document.getElementById('carregaAcoes'); if(!c||!a) return;
+  c.className='carrega erro';
+  c.textContent='O jogo não conseguiu baixar os arquivos dele. Verifique a internet (algumas redes de escola ou empresa bloqueiam o site cdn.jsdelivr.net) e tente de novo.';
+  var b=document.createElement('button'); b.textContent='↻ Tentar de novo'; b.onclick=function(){ location.reload(); }; a.appendChild(b);
+},40000);
+</script>
 <script type="module" src="js/main.js"></script>
 </body>
 </html>

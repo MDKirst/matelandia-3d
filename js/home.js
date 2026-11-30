@@ -53,6 +53,7 @@ function contaAdmin(){
   lista=[...lista.filter(p=>p.proprio),...PERSONAGENS]; idx=Math.max(0,lista.findIndex(p=>p.id==='maicon')); guardar('maicon'); mostrar();
 }
 export const home={ aberta:true };
+window.__matelandiaHome=true;   // a reserva do index.html (sem módulos, 40 s) não precisa avisar
 // modo leve: marcado = ?leve=1, desmarcado = ?leve=0 (recarrega a página com a escolha)
 { const c=$('leveJog'); if(c){ c.checked=LEVE; c.addEventListener('change',()=>{ const u=new URL(location.href); u.searchParams.set('leve',c.checked?'1':'0'); location.href=u.toString(); }); } }
 // nome e online lembrados no navegador
@@ -122,6 +123,7 @@ $('menu').onclick=e=>{ e.currentTarget.blur(); abrir(); };
 $('jogar').onclick=()=>jogar();
 let escolhido=null;
 function jogar(){
+  if(!home.aberta||$('jogar').disabled) return;                         // cidade ainda carregando ou já entrou: ignora clique repetido
   const p=lista[idx]; guardar(p.id);
   const nome=$('nomeJog').value.trim(), on=$('onlineJog').checked;
   try{ localStorage.setItem('matelandia3d.nome',nome); localStorage.setItem('matelandia3d.online',on?'1':'0'); }catch(e){}
@@ -162,7 +164,41 @@ $('conta').style.display='none';
 aoTrocarConta(n=>{ mostrarConta(n); contaAdmin(); personagemProprio(); });
 conectarNuvem().then(n=>{ mostrarConta(n); contaAdmin(); personagemProprio(); });
 
-export function pronto(){ const b=$('jogar'); b.disabled=false; b.textContent='JOGAR'; $('carrega').textContent=''; }
-export function progresso(txt){ $('carrega').textContent=txt; }
+/* ───────── carregamento (29/11): barra, aviso de demora e erro com saída ─────────
+   main.js chama progresso(texto, fração 0–1) a cada etapa, pronto() no fim e falhou(etapa, erro) se algo quebrar.
+   Se uma etapa passa de DEMORA s sem avançar, aparece o aviso com "Tentar de novo" (recarrega a página: nada roda
+   duas vezes) e, fora do modo leve, "Entrar em modo leve". */
+const DEMORA=25;
+const carga={ etapa:'', desde:performance.now(), fim:false, aviso:false };
+function acoesCarga(lista){
+  $('carregaAcoes').replaceChildren(...lista.map(([txt,fn,sec])=>{ const b=Object.assign(document.createElement('button'),{textContent:txt,className:sec?'sec':''}); b.onclick=()=>{ b.disabled=true; fn(); }; return b; }));
+}
+const recarregar=leve=>{ const u=new URL(location.href); if(leve!=null) u.searchParams.set('leve',leve?'1':'0'); location.href=u.toString(); };
+const saidas=()=>[['↻ Tentar de novo',()=>recarregar()], ...(LEVE?[]:[['Entrar em modo leve',()=>recarregar(true),true]])];
+export function progresso(txt,frac){
+  if(carga.fim) return;
+  carga.etapa=txt; carga.desde=performance.now();
+  if(carga.aviso){ carga.aviso=false; acoesCarga([]); }
+  $('carrega').classList.remove('erro'); $('carrega').textContent=txt;
+  const bc=$('barraCarga'); bc.classList.add('ativa'); if(frac!=null) bc.firstElementChild.style.width=Math.round(Math.max(0.05,Math.min(1,frac))*100)+'%';
+}
+export function pronto(){
+  carga.fim=true; const b=$('jogar'); b.disabled=false; b.textContent='JOGAR';
+  $('carrega').textContent=''; acoesCarga([]); const bc=$('barraCarga'); bc.firstElementChild.style.width='100%'; bc.classList.remove('ativa'); bc.classList.add('pronta');
+}
+export function falhou(etapa,erro){
+  if(carga.fim) return; carga.fim=true; console.error('carregamento:',etapa,erro);
+  const c=$('carrega'); c.classList.add('erro');
+  c.textContent=`Não foi possível terminar de carregar (${etapa.replace(/…$/,'').toLowerCase()}). Verifique a internet e tente de novo`+(LEVE?'.':', ou entre em modo leve.');
+  const bc=$('barraCarga'); bc.classList.remove('ativa'); bc.classList.add('erro'); $('jogar').textContent='Não carregou';
+  acoesCarga(saidas());
+}
+setInterval(()=>{                                             // etapa parada há muito tempo: avisa e oferece saída
+  if(carga.fim||carga.aviso||performance.now()-carga.desde<DEMORA*1000) return;
+  carga.aviso=true;
+  const rede=/Sem resposta/.test($('status')?.textContent||'');
+  $('carrega').textContent=`${carga.etapa} — está demorando mais que o normal. `+(rede?'O servidor de mapas não respondeu; o jogo segue tentando.':'A internet ou o aparelho podem estar lentos; você pode esperar mais um pouco.');
+  acoesCarga(saidas());
+},2000);
 mostrar();
 liberarAdmin();

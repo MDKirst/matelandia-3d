@@ -17,7 +17,8 @@ import { carregarLojas } from './lojas.js';
 import { construirDetalhes, alturaLombada } from './detalhes.js';
 import { iniciarPedestres, atualizarPedestres, posicoesPedestres } from './pedestres.js';
 import { iniciarGangues, atualizarGangues, golpearGangue, obstaculosGangues } from './gangues.js';
-import { home, pronto, progresso } from './home.js';
+import { home, pronto, progresso, falhou } from './home.js';
+import { atualizarTutorial } from './tutorial.js';
 import { atualizarEfeitos } from './efeitos.js';
 import { danificar, efeitosVeiculos } from './veiculos.js';
 import { baterNoCarro } from './transito.js';
@@ -430,6 +431,7 @@ function quadro(){
     tb.style.display=acao?'block':'none';
     if(acao&&tb.dataset.k!==acao+obra.ativa){ tb.dataset.k=acao+obra.ativa; tb.dataset.acao=acao; tb.textContent=obra.ativa?'✅ Sair da obra':acao==='comprar'?'💰 Comprar terreno':'🧱 Construir'; } }
   if(!home.aberta) atualizarCorrida(dt, veic.dirigindo);
+  atualizarTutorial(dt,{ x:p.x, z:p.z, dirigindo:!!veic.dirigindo, mapa:$('mapa').classList.contains('on'), homeAberta:home.aberta });
   alvoTrab=!home.aberta?atualizarTrabalho(dt,p.x,p.z,!veic.dirigindo,veic.dirigindo?veic.dirigindo.v:0):null;
   if(!home.aberta){ veic.recolherSoltos(p.x,p.z); passarEfeitos(dt); }
   if(!home.aberta&&!casa.dentro) atualizarGPS(dt,p.x,p.z,camera.position.x,camera.position.z,avisarTerreno); else $('gps').style.display='none';
@@ -492,29 +494,31 @@ function quadro(){
 
 status();
 carregarRelevo(scene).then(m=>console.info('relevo: desnível',m,'m'));
-progresso('Carregando ruas…');
+// etapas do carregamento (a fração vai para a barra da tela inicial); se alguma quebrar, falhou() mostra o erro e as saídas
+let etapa='Carregando ruas…'; const etapaCarga=(txt,f)=>{ etapa=txt; progresso(txt,f); };
+etapaCarga('Carregando ruas…',0.05);
 carregarCidade().then(async()=>{
-  progresso('Levantando os prédios…');
+  etapaCarga('Levantando os prédios…',0.2);
   await carregarPredios();
   // árvore e banco não vão para cima da rua
   const ruaLonge=(x,z,folga=1.5)=>!ruas.some(r=>!r.pe&&x>r.bb[0]-12&&x<r.bb[2]+12&&z>r.bb[1]-12&&z<r.bb[3]+12&&r.pts.some((q,i)=>{ const n=r.pts[i+1]; if(!n) return false; const vx=n[0]-q[0], vz=n[1]-q[1]; let t=((x-q[0])*vx+(z-q[1])*vz)/(vx*vx+vz*vz||1); t=Math.max(0,Math.min(1,t)); return Math.hypot(x-q[0]-vx*t,z-q[1]-vz*t)<r.w/2+folga; }));   // folga: quanto além da beira da pista
   console.info('marcos', construirMarcos(predios, ruaLonge)); console.info('campos', construirCampos()); status();
-  progresso('Abrindo as lojas…');
+  etapaCarga('Abrindo as lojas…',0.4);
   console.info('lojas', await carregarLojas());
   console.info('detalhes', await construirDetalhes());
-  progresso('Chamando o povo para a rua…');
+  etapaCarga('Chamando o povo para a rua…',0.55);
   try{ const l=lugaresCache=(await (await fetch('dados/lugares.json')).json()).lugares; await iniciarPedestres(l, jogador.position.x, jogador.position.z); iniciarGangues().catch(e=>console.warn('gangues',e)); iniciarCriancas().catch(e=>console.warn('crianças',e)); }catch(e){ console.warn('pedestres',e); }
   const p=jogador.position, [x,z]=pontoLivre(p.x,p.z); p.set(x,0,z);   // não nascer dentro de uma casa
-  progresso('Demarcando terrenos…');
+  etapaCarga('Demarcando terrenos…',0.7);
   console.info('terrenos', iniciarTerrenos()); console.info('postos/balada', iniciarEspeciais()); console.info('bancos/polícias/parque', iniciarPublicos(todosLotes));
   console.info('casas à venda', iniciarCasas());
   iniciarNegocios().catch(e=>console.warn('negócios',e));
   iniciarJornal().catch(e=>console.warn('jornal',e));
   console.info('postes', iniciarCeu());
-  progresso('Ligando os motores…');
+  etapaCarga('Ligando os motores…',0.85);
   await iniciarVeiculos(); await iniciarTransito(jogador.position.x,jogador.position.z); restaurarGaragem();
   await iniciarPolicia(lugaresCache);
-  pronto(); });
+  pronto(); }).catch(e=>falhou(etapa,e));
 quadro();
 // gancho para testes no console
 window.__jogo={empina,prender,detido:()=>detido,vida,golpe,golpear,jogador,ruas,predios,tecla,frota,veic,pedido,lim:[LX0,LZ0,LX1,LZ1],cam:(d,p,y)=>{cam.dist=d;cam.pitch=p;cam.yaw=y;}};
