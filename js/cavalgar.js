@@ -14,7 +14,8 @@ import { colide, frente } from './veiculos.js';
 import { tecla, toque, pedido } from './controles.js';
 import { somCascos, somRelincho } from './som.js';
 
-export const ANDADURAS=[ { nome:'Parado', v:0 }, { nome:'Passo', v:1.8 }, { nome:'Trote', v:4.3 }, { nome:'Galope', v:11 } ];
+// 01/12 (Maicon): trote até 200 km/h (55,6 m/s); o galope acompanha (não pode ser mais lento que o trote) e acelera mais
+export const ANDADURAS=[ { nome:'Parado', v:0 }, { nome:'Passo', v:1.8 }, { nome:'Trote', v:200/3.6 }, { nome:'Galope', v:200/3.6 } ];
 const RE=-0.9, ESTIRAO=0.42;                 // ré (m/s) e duração da passada do galope (s)
 const est={ g:0, folego:100, shiftAntes:false, giroV:0, empina:0, fase:0, queda:0, avisoT:0, freou:false };
 let avisar=()=>{};
@@ -59,7 +60,7 @@ export function cavalgar(dt, c, obstaculo){
   if(c.v>1.2){ const [fx,fz]=frente(c.h), p=c.obj.position, L=1.5+c.v*0.65;     // dá para parar antes (freada de 9 m/s²)
     if(colide(c,p.x+fx*L,p.z+fz*L,c.h,obstaculo)||colide(c,p.x+fx*L*0.5,p.z+fz*L*0.5,c.h,obstaculo)){ alvo=0; est.g=Math.min(est.g,1); est.vendo=true;
       if(c.v>6&&!est.freou){ est.freou=true; somRelincho(0.9); } } else { est.freou=false; est.vendo=false; } } else est.vendo=false;
-  const acel=alvo>c.v?(est.g===3?3.2:2.4):est.vendo?9:(freia||alvo===0&&c.v>6?7:2.6);
+  const acel=alvo>c.v?(est.g===3?13:est.g===2?9:2.4):est.vendo?9:(freia||alvo===0&&c.v>6?7:2.6);
   c.v+=Math.sign(alvo-c.v)*Math.min(Math.abs(alvo-c.v),acel*dt);
 
   // giro: parado vira no lugar; rápido, curva aberta. Tem inércia (peso do bicho)
@@ -76,7 +77,7 @@ export function cavalgar(dt, c, obstaculo){
 
   // corpo: sobe e desce no ritmo da andadura, deita para DENTRO da curva, empina nas patas de trás
   const g=va<0.3?0:va<3?1:va<6.5?2:3;
-  const passada=g===1?1.1:g===2?0.66:g===3?ESTIRAO*11/Math.max(7,va):1;
+  const passada=g===1?1.1:g===2?0.66:g===3?Math.max(0.2,ESTIRAO*11/Math.max(7,va)):1;   // perna não vira borrão a 200 km/h
   const fase0=est.fase; est.fase+=dt/passada*Math.PI*2;
   if(g>0) somCascos(g, fase0, est.fase);
   const amp=g===1?0.025:g===2?0.065:g===3?0.09:0;
