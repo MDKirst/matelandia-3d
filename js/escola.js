@@ -12,6 +12,7 @@ import { horaJogo } from './ceu.js';
 import { porModo } from './config.js';
 import { rotaRuas } from './policia.js';
 import { pontoNaRua, seguirRota } from './socorro.js';
+import { contextoSom } from './som.js';
 
 export const ESCOLA={ portao:[-746,199], dentro:[-746,158], centro:[-731,140] };
 // [início, fim, 'entra'|'sai'] em hora do jogo
@@ -87,9 +88,9 @@ function novoVeiculo(tipo, entra){
 
 function emHorario(h){ for(const H of HORARIOS) if(h>=H[0]&&h<H[1]) return H; return null; }
 function sinal(){                                                         // "trim" curto de escola (WebAudio próprio)
-  try{ const AC=window.AudioContext||window.webkitAudioContext; const ctx=sinal.ctx??=new AC(); if(ctx.state!=='running') return;
+  try{ const S=contextoSom(); if(!S) return; const ctx=S.ctx;                // usa o áudio do jogo (já destravado e com o liga/desliga)
     const o=ctx.createOscillator(), g=ctx.createGain(), lfo=ctx.createOscillator(), lg=ctx.createGain(); o.type='square'; o.frequency.value=880; lfo.frequency.value=22; lg.gain.value=0.5;
-    lfo.connect(lg).connect(g.gain); g.gain.value=0.05; o.connect(g).connect(ctx.destination); const t=ctx.currentTime; o.start(t); lfo.start(t); o.stop(t+2.2); lfo.stop(t+2.2); }catch(e){}
+    lfo.connect(lg).connect(g.gain); g.gain.value=0.05; o.connect(g).connect(S.saida); const t=ctx.currentTime; o.start(t); lfo.start(t); o.stop(t+2.2); lfo.stop(t+2.2); }catch(e){}
 }
 
 export function atualizarEscola(dt, jog){

@@ -110,6 +110,9 @@ $('entBtn').addEventListener('click',e=>{ pedido.entrega=true; e.currentTarget.b
 export function alternarAjuda(abrir){ document.body.classList.toggle('sem-ajuda', abrir===undefined?undefined:!abrir); }
 document.body.classList.add('sem-ajuda');
 $('ajudaBtn').addEventListener('click',e=>{ alternarAjuda(); e.currentTarget.blur(); });
+// som (Y) também no menu ☰: no celular não tem tecla
+$('somBtn').addEventListener('click',e=>{ const on=alternarSom(), a=$('aviso'); a.textContent=on?'🔊 Som ligado':'🔇 Som desligado'; a.style.opacity=1; clearTimeout(a._t); a._t=setTimeout(()=>a.style.opacity=0,1800); e.currentTarget.blur(); });
+try{ if(localStorage.getItem('matelandia3d.som')==='0') $('somBtn').textContent='🔇 Som (Y)'; }catch(_){}
 $('help').addEventListener('click',e=>{ if(e.target.tagName!=='A') alternarAjuda(false); });
 $('terrBtn').addEventListener('click',e=>{ pedido[e.currentTarget.dataset.acao||'comprar']=true; e.currentTarget.blur(); });
 $('negBtn').addEventListener('click',e=>{ pedido.negocio=true; e.currentTarget.blur(); });

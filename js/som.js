@@ -4,16 +4,34 @@
 let ctx=null, mestre=null, ruido=null, ligado=true;
 try{ ligado=localStorage.getItem('matelandia3d.som')!=='0'; }catch(e){}
 
+// Celular (28/11, Maicon: "e o som no celular"): o iPhone só libera o áudio no FIM do toque (touchend/click),
+// cala o Web Audio na chave de silencioso e deixa o contexto "interrupted" depois que o app vai para segundo plano.
+// Por isso: destrava em vários eventos, toca um som mudo dentro do gesto, pede sessão de "playback"
+// (Safari 16.4+; nos antigos, um <audio> mudo em loop faz o mesmo papel) e retoma ao voltar para o jogo.
+let mudo=null;
+function sessaoPlayback(){
+  try{ if(navigator.audioSession){ navigator.audioSession.type='playback'; return; } }catch(e){}
+  if(mudo||!/iP(hone|ad|od)|Macintosh.*Mobile/.test(navigator.userAgent)) return;
+  const n=4410, b=new DataView(new ArrayBuffer(44+n*2)), w=(o,s)=>[...s].forEach((c,i)=>b.setUint8(o+i,c.charCodeAt(0)));   // WAV de 0,1 s em silêncio
+  w(0,'RIFF'); b.setUint32(4,36+n*2,true); w(8,'WAVEfmt '); b.setUint32(16,16,true); b.setUint16(20,1,true); b.setUint16(22,1,true); b.setUint32(24,44100,true); b.setUint32(28,88200,true); b.setUint16(32,2,true); b.setUint16(34,16,true); w(36,'data'); b.setUint32(40,n*2,true);
+  mudo=new Audio(URL.createObjectURL(new Blob([b.buffer],{type:'audio/wav'}))); mudo.loop=true; mudo.setAttribute('playsinline',''); mudo.play().catch(()=>{ mudo=null; });
+}
 function iniciar(){
-  if(ctx) { if(ctx.state==='suspended') ctx.resume(); return; }
+  sessaoPlayback();
+  if(ctx){ if(ctx.state!=='running') ctx.resume().catch(()=>{}); return; }
   const AC=window.AudioContext||window.webkitAudioContext; if(!AC) return;
   ctx=new AC(); mestre=ctx.createGain(); mestre.gain.value=ligado?0.8:0; mestre.connect(ctx.destination);
   // 2 s de ruído branco, reaproveitado por todos os sons
   ruido=ctx.createBuffer(1,ctx.sampleRate*2,ctx.sampleRate); const d=ruido.getChannelData(0); for(let i=0;i<d.length;i++) d[i]=Math.random()*2-1;
+  const s=ctx.createBufferSource(); s.buffer=ctx.createBuffer(1,1,22050); s.connect(ctx.destination); s.start(0);   // som mudo dentro do gesto: destrava o iPhone
+  if(ctx.state!=='running') ctx.resume().catch(()=>{});
 }
-for(const ev of ['pointerdown','keydown']) addEventListener(ev,iniciar);
+for(const ev of ['pointerdown','pointerup','touchend','click','keydown']) addEventListener(ev,iniciar,{capture:true,passive:true});
+document.addEventListener('visibilitychange',()=>{ if(document.hidden){ mudo?.pause(); return; } mudo?.play().catch(()=>{}); if(ctx&&ctx.state!=='running') ctx.resume().catch(()=>{}); });
+export const estadoSom=()=>ctx?ctx.state:'sem áudio';
+export const contextoSom=()=>ctx&&ctx.state==='running'?{ctx,saida:mestre}:null;   // para quem gera som fora daqui (sinal da escola)
 
-export function alternarSom(){ ligado=!ligado; try{ localStorage.setItem('matelandia3d.som',ligado?'1':'0'); }catch(e){} if(mestre) mestre.gain.value=ligado?0.8:0; return ligado; }
+export function alternarSom(){ ligado=!ligado; try{ localStorage.setItem('matelandia3d.som',ligado?'1':'0'); }catch(e){} if(mestre) mestre.gain.value=ligado?0.8:0; const b=document.getElementById('somBtn'); if(b) b.textContent=ligado?'🔊 Som (Y)':'🔇 Som (Y)'; return ligado; }
 export const somLigado=()=>ligado;
 
 // rajada de ruído filtrado com volume que cai: base de batida, explosão e pancada
