@@ -324,10 +324,10 @@ function rodar(p, m, id, passos, aoTerminar){
   atual={ p, m, id, passos, i:0, falhou:false };
   const n=nivel(id);
   const passo=()=>{ const P=passos[atual.i];
-    mostrar(m.nome, m.quem, coracoes(n), P.f, P.ops.map(([txt,reac])=>[txt,()=>reagir(reac)])); };
+    mostrar(m.nome, m.quem, m.cor||coracoes(n), P.f, P.ops.map(([txt,reac])=>[txt,()=>reagir(reac)])); };
   const reagir=reac=>{ const mal=reac.startsWith('!'); if(mal) atual.falhou=true; const txt=mal?reac.slice(1):reac;
     const ultimo=mal||atual.i>=passos.length-1;
-    mostrar(m.nome, m.quem, coracoes(n), txt, [[ultimo?'Tchau!':'Continuar', ()=>{ if(!atual) return; if(ultimo){ const ok=!atual.falhou; fechar(); aoTerminar(ok); } else { atual.i++; passo(); } }]],
+    mostrar(m.nome, m.quem, m.cor||coracoes(n), txt, [[ultimo?'Tchau!':'Continuar', ()=>{ if(!atual) return; if(ultimo){ const ok=!atual.falhou; fechar(); aoTerminar(ok); } else { atual.i++; passo(); } }]],
       matchMedia('(pointer:coarse)').matches?'':'1 continua · Esc fecha'); };
   passo();
 }
@@ -340,7 +340,7 @@ export function abrirMorador(p, falar){
   const n=nivel(id), agora=Date.now();
   // papo livre (conversa.js): menu de novidades, favor e dica em vez de uma frase só
   const livre=abertura=>{ atual={p,m,id,passos:[],i:0}; falar?.(p,sorteia(['Oi de novo!','Opa!','E aí!']),2.5);
-    papoLivre(p,m,id,{ mostrar, fechar, cor:coracoes(n), amizade:n, aberto:()=>atual?.p===p, outros:Object.entries(MORADORES).filter(([k])=>k!==id).map(([,o])=>o) },abertura); return true; };
+    papoLivre(p,m,id,{ mostrar, fechar, falha, cor:coracoes(n), amizade:n, aberto:()=>atual?.p===p, outros:Object.entries(MORADORES).filter(([k])=>k!==id).map(([,o])=>o) },abertura); return true; };
   if(n>=5){
     if(dados.final) return livre(sorteia(DEPOIS_FINAL));
     if(planoCompleto()) return livre('O plano tá completo! Meia-noite, na frente da Prefeitura. A gente te espera lá.');
@@ -357,6 +357,36 @@ export function abrirMorador(p, falar){
       else avisar(`🧩 Peça do plano: ${dados.pecas.length} de ${PECAS_PRECISA}`); }
     else avisar(`❤ Amizade com ${m.nome}: ${n+1} de 5`);
     salvar(); falar?.(p, sorteia(['Até mais!','Volta depois!','Foi bom conversar!']), 2.5);
+  });
+  return true;
+}
+
+/* ───────── Culto do NPC (01/12, pedido do Maicon) ───────── */
+// Rodinhas de pedestres comuns que se reúnem escondido pra planejar a fuga do jogo. Quando o jogador chega
+// elas disfarçam (pedestres.js); se ele insistir (T três vezes), um deles abre o jogo e pede ajuda.
+// A ajuda é o mesmo plano dos moradores: ficar amigo deles e juntar as peças → meia-noite na Prefeitura.
+export const cultoConhecido=()=>!!dados.culto;
+export function abrirCulto(p, falar){
+  if(atual) fechar();
+  const nomes=Object.values(MORADORES).map(m=>m.nome).sort(()=>Math.random()-0.5).slice(0,3);
+  const quem={ nome:'Integrante da rodinha', quem:'Culto do NPC', cor:'🌀' };
+  const passos=dados.culto?[
+    { f:'(fala baixinho) Você de novo! Fica tranquilo, aqui é tudo gente do Culto. Como tá a coleta das peças do plano?',
+      ops:[['Tô juntando!', `Isso! Já são ${dados.pecas.length} de ${PECAS_PRECISA}. Continua conversando com os moradores de nome.`], ['Me lembra o que eu faço?', `Fica amigo dos moradores de nome, tipo ${nomes.join(', ')}. Cada um guarda uma peça. Com ${PECAS_PRECISA}, meia-noite na Prefeitura.`], ['Desisti, foi mal.','!Desistiu?! Psiu, pessoal… disfarça, disfarça. Ninguém viu nada.']] } ] : [
+    { f:'(olha pros lados e suspira) Tá bom, tá bom… você não larga do pé, né? A gente é do Culto do NPC.',
+      ops:[['Culto do quê?!','Do NPC. É assim que o povo "de fora" chama a gente: personagem que não é jogador. A gente se reúne escondido pra descobrir como sair do jogo.'],
+           ['Eu sabia!','Shhh! Fala baixo! Tem morador que ainda não "acordou". E se o Maicon desconfiar, vai que ele reinicia a cidade.'],
+           ['Vocês são malucos.','!Maluco é quem acha normal um dia durar 48 minutos. Vai, some daqui.']] },
+    { f:'Você é de fora, dá pra ver: não some quando vira a esquina. Ajuda a gente? Tem morador que guarda um pedaço do plano de fuga.',
+      ops:[['Ajudo! O que eu faço?', `Fica amigo dos moradores de nome, tipo ${nomes.join(', ')}. Conversa com eles até confiarem em você. Cada um te passa uma peça. Com ${PECAS_PRECISA} peças, meia-noite na frente da Prefeitura.`],
+           ['E o que eu ganho com isso?','Ver o outro lado com a gente! E a gratidão eterna de umas linhas de código, ué.'],
+           ['Vou contar tudo!','!Contar pra quem? Ninguém acredita em NPC… Esquece que eu existo.']] },
+  ];
+  falar?.(p,'Psiu… vem cá.',2.5);
+  rodar(p, quem, 'culto', passos, ok=>{
+    if(!ok){ falar?.(p,'…e o tempo, hein? Vai chover.',3); return; }
+    if(!dados.culto){ dados.culto=true; salvar(); avisar('🌀 Você descobriu o Culto do NPC! Junte as peças com os moradores.'); }
+    falar?.(p,'A gente se vê… do outro lado.',3);
   });
   return true;
 }

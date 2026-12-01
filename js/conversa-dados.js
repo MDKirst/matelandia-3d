@@ -158,3 +158,38 @@ export const PEDIDOS = [
 ];
 export const SEM_FAVOR = ['Hoje não preciso de nada, obrigado!','Por enquanto tá tudo certo. Pergunta outra hora!','Você já me ajudou bastante. Descansa!'];
 export const OBRIGADO = ['Valeu demais! Tô te devendo uma.','Chegou certinho! Você é de ouro.','Obrigado! Pode contar comigo pra tudo.'];
+
+// 01/12 (Maicon): teorias da conspiração — "será que a gente vive num jogo?" e a cidade estranha.
+// Tom de mistério divertido (público: alunos): nada de medo, morte ou terror. Tudo é coisa que o jogo faz de verdade.
+export const CONSPIRA = [
+  'Já reparou que o dia aqui dura uns 48 minutos? Mal tomo café e já tá de noite. Isso não é normal.',
+  'Os carros nascem do nada, a uns cem metros da gente. Vira as costas e… sumiram. Eu contei.',
+  'Tem gente nessa cidade com a MESMA cara. Mesma roupa, mesmo jeito. Gêmeos? Em tanta quantidade?',
+  'Fui até o fim da cidade e lá tem uma neblina que não acaba nunca. Ninguém volta contando o que tem depois.',
+  'Ontem um prédio brotou num terreno, bloco por bloco, sozinho. Sem pedreiro, sem caminhão. Explica isso.',
+  'Tem gente que aparece do nada no meio da rua, com nome flutuando em cima da cabeça. Quem são essas pessoas?',
+  'Já viu alguém atravessar parede? Eu já. Fingiu que nada aconteceu e seguiu andando.',
+  'Ninguém nunca saiu pela BR-277. Os caminhões passam, passam… e nunca chegam em lugar nenhum.',
+  'O jornal fala de gente que ninguém aqui conhece. Abriram negócio, compraram terreno… e eu nunca vi a cara deles.',
+  'Às vezes eu falo uma coisa e sinto que já falei igualzinho antes. Palavra por palavra.',
+  'Você aperta uma tecla e a cidade inteira para? Porque às vezes eu sinto tudo congelando por um instante.',
+  'Dizem que existe um tal de Maicon que montou isso tudo. Ninguém nunca viu ele. Mas todo mundo já ouviu falar.',
+  'A lua aqui nasce sempre no mesmo lugar e na mesma hora. Sempre. Parece que alguém programou.',
+  'Já reparou que quando você chega perto, as pessoas começam a andar? E quando você vai embora… elas param?',
+  'Ouvi falar de um tal Culto do NPC: gente que se reúne escondida pra planejar como sair do jogo. Eu? Imagina. Só ouvi falar.',
+  'Sabe aquelas rodinhas que ficam quietinhas quando alguém chega perto? Insiste um pouco com eles. Eu não disse nada.',
+  'Dizem que o Culto do NPC tem uma senha: "a cuca não tem código". Se alguém te falar isso, é da turma.',
+];
+// o que o jogador pode responder no modo mistério (botões; com a IA ligada também dá pra escrever)
+export const CONSPIRA_RESPOSTAS = [
+  'Eu também já vi coisa estranha…',
+  'Será que a gente vive num jogo?',
+  'Conta mais!',
+  'Isso é paranoia sua.',
+];
+export const CONSPIRA_REACAO = {
+  'Eu também já vi coisa estranha…': ['EU SABIA! Não sou só eu. Fala baixo, vai que tão escutando.','Sério?! Anota tudo. Um dia a gente junta as provas.'],
+  'Será que a gente vive num jogo?': ['Shhh! Não fala essa palavra alto. Mas… é o que eu acho também.','Se for jogo, quem tá jogando? Pensa nisso antes de dormir.'],
+  'Conta mais!': null,                                   // = conta outra estranheza
+  'Isso é paranoia sua.': ['Paranoia? Então por que você parou pra me ouvir? Hein?','Pode rir. Mas presta atenção na próxima vez que um carro sumir.'],
+};

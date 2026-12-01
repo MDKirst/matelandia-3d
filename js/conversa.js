@@ -15,7 +15,7 @@ import { contar } from './conquistas.js';
 import { noticiasRecentes } from './jornal.js';
 import { saudacao } from './rotina.js';
 import { perguntarIA, iaLigada, iaRestante } from './ia-papo.js';
-import { EXTRA, REACOES, REACAO_DE, FOFOCAS, DICAS, PEDIDOS, SEM_FAVOR, OBRIGADO } from './conversa-dados.js';
+import { EXTRA, REACOES, REACAO_DE, FOFOCAS, DICAS, PEDIDOS, SEM_FAVOR, OBRIGADO, CONSPIRA, CONSPIRA_RESPOSTAS, CONSPIRA_REACAO } from './conversa-dados.js';
 
 const CHAVE='matelandia3d.conversa', VALE_MS=25*60e3, FAVOR_CADA_MS=4*60e3, RAIO_CHEGOU=18;
 const dados=(()=>{ try{ const d=JSON.parse(localStorage.getItem(CHAVE)); if(d&&d.comentou) return d; }catch(e){} return { fato:null, comentou:{}, favor:null, ultFavor:{}, favores:0 }; })();
@@ -111,32 +111,50 @@ export function papoLivre(p, m, id, ui, abertura){
   const reag=reacao(id);
   const primeira=[abertura, reag||`${sorteia(saudacao(h))} ${sorteia(ex.papo.length?ex.papo:['Tudo tranquilo por aqui.'])}`].filter(Boolean).join('\n\n');
   // conversa livre por IA (27/11): o jogador escreve, o morador responde no personagem (ia-papo.js)
-  // 27/11 (Maicon): a conversa tem de 3 a 7 trocas — o morador puxa assunto/devolve pergunta e na 7ª se despede
-  const hist=[]; let esperando=false;
-  const TROCAS=7, cel=matchMedia('(pointer:coarse)').matches;
+  // 27/11 (Maicon): a conversa tem de 3 a 7 trocas — o morador puxa assunto/devolve pergunta e na última se despede
+  // 01/12 (Maicon): dá pra PROLONGAR (+5 trocas, até 25) e puxar o assunto das teorias ("a gente vive num jogo?")
+  const hist=[]; let esperando=false, limite=7, assunto=null;
+  const MAIS=5, MAXIMO=25, cel=matchMedia('(pointer:coarse)').matches;
   const conversa=()=>hist.slice(-2).map(h=>`Você: "${h.q}"\n${m.nome}: ${h.r}`).join('\n\n');
-  const dicaRodada=()=>hist.length?`💬 Conversa ${hist.length} de ${TROCAS}${cel?'':' · Esc fecha'}`:undefined;
+  const dicaRodada=()=>{ const t=assunto==='conspira'?'🌀 Modo mistério':'', c=hist.length?`💬 Conversa ${hist.length} de ${limite}`:'';
+    return t||c?[t,c].filter(Boolean).join(' · ')+(cel?'':' · Esc fecha'):undefined; };
+  const podeMais=()=>iaLigada()&&limite<MAXIMO&&iaRestante()>0;
+  const FICA=['Ah, então senta aí que o papo tá bom!','Opa, tempo eu arrumo. Vamos prosear mais!','Bom, o que são mais cinco minutinhos, né?','Fica, fica! Faz tempo que ninguém para pra me ouvir.'];
+  const prolongar=()=>{ limite=Math.min(MAXIMO,limite+MAIS);
+    tela([conversa(), `${m.nome}: ${sorteia(FICA)}`+(assunto?'':' (Psiu… e se quiser saber das coisas estranhas da cidade, é só perguntar.)')].filter(Boolean).join('\n\n')); };
+  const fim=()=>{ const b=[]; if(podeMais()) b.push(['Fica mais um pouco! 🕰️', prolongar]); b.push(['Tchau! Foi bom conversar.', ui.fechar]);
+    ui.mostrar(m.nome, m.quem, ui.cor, conversa(), b, `💬 Fim da conversa (${hist.length} de ${limite})`+(podeMais()?' · dá pra ficar mais':'')); };
   const entrada={ dica:`Fale com ${m.nome}…`, enviar:async txt=>{
-    if(esperando||hist.length>=TROCAS) return; esperando=true;
+    if(esperando||hist.length>=limite) return; esperando=true;
     const fala=txt.slice(0,200), rodada=hist.length+1;
     ui.mostrar(m.nome, m.quem, ui.cor, [conversa(), `Você: "${fala}"\n${m.nome} está pensando…`].filter(Boolean).join('\n\n'), [], dicaRodada()||'', null);
     const f=fatoFresco();
-    let r=await perguntarIA({ id, fala, rodada, amizade:ui.amizade|0, hora:Math.floor(horaJogo()), noticias:noticiasRecentes?.(3)||[], fato:f?FATO_TXT[f.tipo]||'':'', hist });
+    let r=await perguntarIA({ id, fala, rodada, fim:limite, assunto, amizade:ui.amizade|0, hora:Math.floor(horaJogo()), noticias:noticiasRecentes?.(3)||[], fato:f?FATO_TXT[f.tipo]||'':'', hist });
     esperando=false;
     if(!ui.aberto?.()) return;                                       // fechou (Esc) ou se afastou enquanto a IA pensava
-    if(!r) r=iaRestante()<=0&&iaLigada()?'Ufa, hoje já conversei demais! Amanhã a gente prosa mais.':sorteia(ex.papo.length?ex.papo:['Hm… é mesmo? Conta mais.']);
+    if(!r) r=iaRestante()<=0&&iaLigada()?'Ufa, hoje já conversei demais! Amanhã a gente prosa mais.':assunto==='conspira'?estranheza():sorteia(ex.papo.length?ex.papo:['Hm… é mesmo? Conta mais.']);
     hist.push({ q:fala, r });
-    if(hist.length>=TROCAS){ ui.mostrar(m.nome, m.quem, ui.cor, conversa(), [['Tchau! Foi bom conversar.', ui.fechar]], `💬 Fim da conversa (${TROCAS} de ${TROCAS})`); return; }
+    if(hist.length>=limite){ fim(); return; }
     tela(conversa());
     if(!cel) $('papoIn')?.focus();
   } };
-  const tela=(texto)=>ui.mostrar(m.nome, m.quem, ui.cor, texto, menu(), dicaRodada(), iaLigada()?entrada:null);
+  const tela=(texto)=>ui.mostrar(m.nome, m.quem, ui.cor, texto, menu(), dicaRodada(), iaLigada()&&hist.length<limite?entrada:null);
+  // modo mistério: estranhezas da cidade; primeiro as que este morador ainda não contou. Com amizade alta, a "prova" dele entra na roda
+  const contadas=new Set();
+  const estranheza=()=>{ const l=[...CONSPIRA, ...((ui.amizade|0)>=4&&m.prova?[m.prova]:[])].filter(t=>!contadas.has(t));
+    const t=l.length?sorteia(l):sorteia(CONSPIRA); contadas.add(t); return t; };
+  const ABRE=[`${m.nome} chega mais perto e baixa a voz:`,`${m.nome} olha pros dois lados antes de falar:`,`${m.nome} faz sinal pra você chegar perto:`];
+  const misterio=()=>{ assunto='conspira'; ui.falha?.(); tela(`${sorteia(ABRE)}\n\n"${estranheza()}"`); };
+  const responderMisterio=op=>{ const reac=CONSPIRA_REACAO[op];
+    tela(reac?`${sorteia(reac)}\n\n"${estranheza()}"`:`"${estranheza()}"`); if(Math.random()<0.25) ui.falha?.(); };
   const menu=()=>{
-    const b=[['Quais as novidades?', ()=>tela(novidade(id, ui.outros))],
-             ['Precisa de alguma ajuda?', ()=>favor()],
-             ['Me dá uma dica?', ()=>tela(sorteia(DICAS))],
-             ['Até mais!', ui.fechar]];
-    return b;
+    if(assunto==='conspira') return [...CONSPIRA_RESPOSTAS.map(op=>[op, ()=>responderMisterio(op)]),
+      ['Vamos falar de outra coisa.', ()=>{ assunto=null; tela('Tá… finge que eu não falei nada. Mas fica de olho, hein.'); }]];
+    return [['Quais as novidades?', ()=>tela(novidade(id, ui.outros))],
+            ['🌀 Essa cidade tá estranha, né?', misterio],
+            ['Precisa de alguma ajuda?', ()=>favor()],
+            ['Me dá uma dica?', ()=>tela(sorteia(DICAS))],
+            ['Até mais!', ui.fechar]];
   };
   const favor=()=>{ const r=pedirFavor(p,m,id);
     const b=[]; if(r.aceitar) b.push(['Pode deixar, eu levo!', ()=>{ r.aceitar(); ui.fechar(); }], ['Agora não dá.', ()=>tela('Tudo bem! Se mudar de ideia, é só falar.')]);

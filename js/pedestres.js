@@ -15,7 +15,7 @@ import { horaJogo, fatorPessoas, posteEm } from './ceu.js';
 import { sortearPersona } from './personas.js';
 import { ehComercio } from './comercio.js';
 import { grupoDe, movimento, peso, nomeGrupo, perfil, PRACA, saudacao, FALA_LUGAR } from './rotina.js';
-import { abrirMorador, atualizarMoradores } from './moradores.js';
+import { abrirMorador, atualizarMoradores, abrirCulto } from './moradores.js';
 import { comentarioRapido } from './conversa.js';
 import { multGolpe, elogio } from './academia.js';
 import { ALCANCE, naMira } from './tiro.js';
@@ -23,6 +23,7 @@ import { iniciarCaes, atualizarCaes } from './caes.js';
 import { iniciarAnimais, atualizarAnimais } from './animais.js';
 import { iniciarSocorro, chamarSocorro, atualizarSocorro } from './socorro.js';
 import { iniciarEscola, atualizarEscola } from './escola.js';
+import { iniciarFluxos, atualizarFluxos } from './fluxos.js';
 import { arvores } from './marcos.js';
 
 export const PESSOAS = ['male-casual','female-casual','male-shirt','female-dress','male-long-sleeve','female-tank-top','male-suit','female-alternative',
@@ -110,17 +111,61 @@ function prenderLugares(lugares){
   }
 }
 
+/* ───────── Culto do NPC (01/12, pedido do Maicon) ───────── */
+// Algumas rodinhas são do Culto do NPC: cochicham sobre fugir do jogo; quando o jogador chega, disfarçam
+// (falam do tempo, olham pro lado). Se ele insistir com T, negam, ficam nervosos e na 3ª vez contam
+// tudo e pedem ajuda (moradores.js abrirCulto). Mais comuns de noite e na praça.
+const cultos=new Map();   // id → { insistiu, disfarce (s até poder disfarçar de novo), cochicho, perto }
+let cultoId=0;
+const CULTO_COCHICHO=['…meia-noite, na Prefeitura…','…ele não pode desconfiar…','…o dia aqui dura 48 minutos, gente!','…quantas peças já temos?','…a cuca não tem código…','…do outro lado tem 24 horas…'];
+const CULTO_ALERTA=['Shhh! Vem vindo alguém!','Disfarça, disfarça!','Psiu! Muda de assunto!'];
+const CULTO_DISFARCE=['…e o tempo, hein? Vai chover.','Pois é, o preço do tomate!','Bonito o pôr do sol hoje, né?','Viu o jogo ontem? Que jogo! Digo… futebol.','Nada não, tá tudo normal aqui.','Ah, oi! A gente tava falando de… receita de cuca.'];
+const CULTO_NEGA=['Culto? Que culto? Aqui é só conversa de vizinho.','Não tem nada aqui não, pode seguir.','Ihh, que pergunta estranha. Hehe.'];
+const CULTO_NERVOSO=['(olha pros lados) Não insiste, por favor…','Você não devia estar perguntando isso…','Fala baixo! … Quer dizer, falar o quê? Não tem nada!'];
+function entrarCulto(p,h,praca=false){
+  const noite=h>=19||h<5;
+  const viz=gente.find(o=>o!==p&&o.obj&&o.culto&&o.modo==='conversa'&&Math.hypot(o.x-p.x,o.z-p.z)<8);
+  if(viz){ p.culto=viz.culto; p.t=Math.max(p.t,viz.t); return; }
+  if(sorte()<(noite?0.3:0.1)*(praca?1.5:1)){ p.culto=++cultoId; cultos.set(p.culto,{ insistiu:0, disfarce:0, cochicho:2+sorte()*4, perto:false }); p.t+=20; }
+}
+// a cada quadro, para quem está em rodinha do culto
+function vidaCulto(p, dJog, jog, dt){
+  const c=cultos.get(p.culto); if(!c) return;
+  const membros=gente.filter(o=>o.obj&&o.culto===p.culto&&(o.modo==='conversa'||o.modo==='papo'));
+  if(membros[0]!==p) return;                                         // o primeiro da rodinha cuida do grupo
+  c.disfarce-=dt; c.cochicho-=dt;
+  const perto=dJog<9&&!jog.dirigindo;
+  if(perto&&!c.perto){                                               // chegou: um avisa, outro disfarça, todo mundo olha pro lado
+    falar(p,sorteia(CULTO_ALERTA),2);
+    const o=membros[1]; if(o) setTimeout(()=>{ if(o.obj) falar(o,sorteia(CULTO_DISFARCE),3); },1400);
+    for(const o of membros) if(o.modo==='conversa') o.rumo+=Math.PI*(0.5+sorte()*0.5);
+    c.disfarce=7;
+  } else if(perto&&c.disfarce<=0){ falar(sorteia(membros),sorteia(CULTO_DISFARCE),3); c.disfarce=7+sorte()*5; }
+  else if(!perto&&dJog<30&&c.cochicho<=0){ falar(sorteia(membros),sorteia(CULTO_COCHICHO),2.5); c.cochicho=6+sorte()*6; }   // de longe dá pra "ouvir" o cochicho
+  c.perto=perto;
+  if(!membros.length) cultos.delete(p.culto);
+}
+// T num integrante: nega, fica nervoso, e na 3ª conta tudo
+function insistirCulto(p){
+  const c=cultos.get(p.culto); if(!c) return false;
+  for(const o of gente) if(o.culto===p.culto) o.t=Math.max(o.t||0,40);   // não some no meio da conversa
+  c.insistiu++;
+  if(c.insistiu===1){ falar(p,sorteia(CULTO_NEGA),3.5); return true; }
+  if(c.insistiu===2){ falar(p,sorteia(CULTO_NERVOSO),3.5); return true; }
+  return abrirCulto(p,falar);
+}
+
 // nasce numa calçada perto do jogador (mais gente onde há comércio) ou numa praça
 function nascer(p, px, pz){
   if(p.obj){ scene.remove(p.obj); p.mixer.stopAllAction(); p.obj=null; }
   p.morto=false; p.ferido=false; p.grave=false; p.levado=false; p.solto=false; p.carregado=false; p.chamou=false; p.agradece=false;
   const m=moldes[(Math.random()*moldes.length)|0]; if(!m) return false;
-  p.lugar=null; const h=horaJogo();
+  p.lugar=null; p.culto=null; const h=horaJogo();
   // lugar movimentado nesta hora (escola na saída, padaria cedo, bar à noite…): rodinha na porta ou saindo de dentro
   if(sorte()<0.5){ const l=escolherLugar(px,pz,h);
     if(l){ vestir(p,m); p.lugar=l;
       if(sorte()<0.55){ const a=(sorte()-0.5)*7, f=0.4+sorte()*0.9;
-        p.modo='conversa'; p.x=l.sx+l.ux*a+l.nx*f; p.z=l.sz+l.uz*a+l.nz*f; p.rumo=sorte()*Math.PI*2; p.t=10+sorte()*25; p.r=null; return true; }
+        p.modo='conversa'; p.x=l.sx+l.ux*a+l.nx*f; p.z=l.sz+l.uz*a+l.nz*f; p.rumo=sorte()*Math.PI*2; p.t=10+sorte()*25; p.r=null; entrarCulto(p,h); return true; }
       const Lseg=Math.hypot(l.r.pts[l.i+1][0]-l.r.pts[l.i][0],l.r.pts[l.i+1][1]-l.r.pts[l.i][1]), dir=sorte()<0.5?1:-1;
       Object.assign(p,{modo:'voltar', r:l.r, dir, i:dir===1?l.i:l.i+1, s:(dir===1?l.t0:1-l.t0)*Lseg, lado:l.lado, vel:(1.1+sorte()*0.5)*p.persona.vel*ritmo(p).vel, t:0, espera:0, visto:new Set(['L'+l.id])});
       p.x=l.sx+l.nx*2.4; p.z=l.sz+l.nz*2.4; p.rumo=Math.atan2(-l.nx,-l.nz); return true; } }
@@ -128,7 +173,7 @@ function nascer(p, px, pz){
   const pr=PRACAS.find(q=>Math.hypot(q.c[0]-px,q.c[1]-pz)<RAIO_NASCE[1]);
   if(pr&&sorte()<0.1+0.4*perfil(h,PRACA)&&gente.filter(o=>o.obj&&o.lugar?.praca).length<8){
     const a=sorte()*Math.PI*2, d=sorte()*pr.r, cx=pr.c[0]+Math.cos(a)*d, cz=pr.c[1]+Math.sin(a)*d;
-    vestir(p,m); p.modo='conversa'; p.x=cx; p.z=cz; p.rumo=sorte()*Math.PI*2; p.t=8+sorte()*25; p.r=null; p.lugar={praca:true}; return true;
+    vestir(p,m); p.modo='conversa'; p.x=cx; p.z=cz; p.rumo=sorte()*Math.PI*2; p.t=8+sorte()*25; p.r=null; p.lugar={praca:true}; entrarCulto(p,h,true); return true;
   }
   for(let t=0;t<120;t++){
     const r=vias[(Math.random()*vias.length)|0], i=(Math.random()*(r.pts.length-1))|0, a=r.pts[i], b=r.pts[i+1], t0=Math.random();
@@ -181,7 +226,8 @@ export async function iniciarPedestres(lugares, px, pz){
   iniciarCaes(falar).catch(e=>console.warn('cachorros',e));   // cachorros nascem junto dos pedestres (caes.js)
   iniciarAnimais(falar).catch(e=>console.warn('gatos/cavalos',e));
   iniciarSocorro(falar, carregarModelo).catch(e=>console.warn('ambulância',e));
-  iniciarEscola(falar, carregarModelo).catch(e=>console.warn('escola',e));         // alunos, ônibus e van do Colégio Euclides   // ambulância para atropelado (socorro.js)   // gatos na calçada e cavalos nos terrenos baldios (animais.js)
+  iniciarEscola(falar, carregarModelo).catch(e=>console.warn('escola',e));
+  iniciarFluxos(falar, carregarModelo).catch(e=>console.warn('fluxos',e));        // missa na Matriz, fila do posto, rotina das casas         // alunos, ônibus e van do Colégio Euclides   // ambulância para atropelado (socorro.js)   // gatos na calçada e cavalos nos terrenos baldios (animais.js)
 }
 
 // passo com colisão (23/11): fugindo, voltando para a calçada ou arremessado pelo carro, o pedestre não
@@ -218,6 +264,7 @@ export function atualizarPedestres(dt, jog, veiculos=[]){
   atualizarCaes(dt, jog, gente, fatorPessoas(hora));
   atualizarAnimais(dt, jog, gente, fatorPessoas(hora));
   atualizarSocorro(dt, jog);
+  atualizarFluxos(dt, jog);                                                // missas, posto de saúde e casas (fluxos.js)
   atualizarEscola(dt, jog);                                                // horários de aula do Colégio Euclides                                               // ambulância para quem foi atropelado
   const VA=veicAntes; veicAntes=jog.veic?[jog.veic.x,jog.veic.z]:null;
   atualizarMoradores(dt, jog);                                             // conversa aberta + final na Prefeitura
@@ -315,7 +362,7 @@ export function atualizarPedestres(dt, jog, veiculos=[]){
     } else if(p.modo==='papo'){                          // falando com o jogador: vira para ele e gesticula
       p.rumo=Math.atan2(px-p.x,pz-p.z); p.t-=dt;
       animar(p, p.gesto&&p.acoes.acenar&&p.t>p.tMax-2.2?'acenar':(p.acoes.mexer&&Math.floor(p.t)%3===0?'mexer':'parado'));
-      if(p.t<=0) p.modo=p.antes||'andar';
+      if(p.t<=0){ p.modo=p.antes||'andar'; if(p.modo==='conversa') p.t=p.culto?40:10; }   // volta pra rodinha sem sumir na hora
     } else if(p.modo==='seguir'){                        // vai atrás do jogador
       const ax=px-p.x, az=pz-p.z, d=Math.hypot(ax,az);
       if(d>70){ p.modo=p.r?'voltar':'conversa'; p.t=8; }  // ficou para trás
@@ -326,7 +373,8 @@ export function atualizarPedestres(dt, jog, veiculos=[]){
     } else if(p.modo==='conversa'){
       // vira para o vizinho mais perto e alterna entre parado e gesto
       let viz=null, md=4; for(const o of gente){ if(o===p||o.modo!=='conversa'||!o.obj) continue; const d=Math.hypot(o.x-p.x,o.z-p.z); if(d<md){ md=d; viz=o; } }
-      if(viz) p.rumo=Math.atan2(viz.x-p.x,viz.z-p.z);
+      if(viz&&!(p.culto&&cultos.get(p.culto)?.perto)) p.rumo=Math.atan2(viz.x-p.x,viz.z-p.z);   // culto disfarçando: olha pro lado
+      if(p.culto) vidaCulto(p,dJog,jog,dt);
       p.t-=dt; animar(p, (Math.floor(p.t/3)%3===0&&p.acoes.acenar)?'acenar':'parado');
       if(p.t<=0) nascer(p,px,pz);
     }
@@ -378,7 +426,8 @@ export function interagir(acao, jx, jz){
   const p=pedestrePerto(jx,jz); if(!p) return false;
   const parar=(t,gesto)=>{ if(p.modo!=='papo'&&p.modo!=='seguir') p.antes=p.modo==='vitrine'||p.modo==='fugir'||p.modo==='voltar'||p.modo==='entrar'?'andar':p.modo; p.modo='papo'; p.t=p.tMax=t; p.gesto=gesto; };
   const h=horaJogo(), doLugar=p.lugar?FALA_LUGAR[p.lugar.praca?'praca':nomeGrupo(p.lugar)]:(h<5||h>=23?FALA_LUGAR.madrugada:null);
-  if(acao==='conversar'){ const seguia=p.modo==='seguir'; parar(5,false); if(!abrirMorador(p,falar)) falar(p,sorteia(doLugar&&sorte()<0.6?doLugar:sorte()<0.45?p.persona.falas:FALAS.conversa),4.5); if(seguia) p.antes='seguir'; }
+  if(acao==='conversar'&&p.culto&&cultos.has(p.culto)){ parar(6,false); insistirCulto(p); }
+  else if(acao==='conversar'){ const seguia=p.modo==='seguir'; parar(5,false); if(!abrirMorador(p,falar)) falar(p,sorteia(doLugar&&sorte()<0.6?doLugar:sorte()<0.45?p.persona.falas:FALAS.conversa),4.5); if(seguia) p.antes='seguir'; }
   else if(acao==='cumprimentar'){ const seguia=p.modo==='seguir'; parar(3,true); const viu=comentarioRapido(p.modelo?.nome)||elogio(); falar(p,viu||sorteia(sorte()<0.6?saudacao(h):FALAS.oi),viu?4:2.5); if(seguia) p.antes='seguir'; }
   else if(acao==='seguir'){
     if(p.modo==='seguir'||(p.modo==='papo'&&p.antes==='seguir')){ p.modo=p.r?'voltar':'conversa'; p.t=8; falar(p,sorteia(FALAS.tchau)); }
@@ -449,3 +498,4 @@ export function posicoesPedestres(){ return gente.filter(p=>p.obj).map(p=>[p.x,p
 export function estadoRotina(){ const c={}; for(const p of gente){ if(!p.obj) continue; const k=p.modo+(p.lugar?':'+(p.lugar.praca?'praca':nomeGrupo(p.lugar)):''); c[k]=(c[k]||0)+1; } return { lugares:pontos.length, ...c }; }
 // teste (tools/teste/dona-maria.mjs): quem está na rua, por modelo
 export const pedestresVivos=()=>gente.filter(p=>p.obj);
+export const _testeCulto={ cultos, entrarCulto, vidaCulto, insistirCulto };
