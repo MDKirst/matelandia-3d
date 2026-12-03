@@ -47,8 +47,8 @@ const SEGREDOS=[
     quem:{ 'male-casual-2-24':'Tem um lugar onde a cidade passa por BAIXO da estrada. Ali alguém esqueceu uma coisa valiosa.',
            'male-casual':'Um motoboy perdeu a encomenda mais cara da farmácia debaixo de uma ponte. Nunca acharam. Eu sei onde… mas é segredo.',
            'male-punk-24':'Mano, o melhor rolê de skate é embaixo da BR. E tem um segredo lá que ninguém conta.' } },
-  { id:'campo', nome:'Bola de ouro do Aymoré', ic:'⚽', alvo:()=>[-1054,441],
-    lugar:'no Campo do Aymoré, no canto da bandeirinha do lado da cidade (noroeste)',
+  { id:'campo', nome:'Bola de ouro do Aymoré', ic:'⚽', alvo:()=>[-1030,453.1],               // canto noroeste das linhas, dentro do alambrado (conferido na tela)
+    lugar:'dentro do Campo do Aymoré, no canto do gramado onde fica a bandeirinha (lado noroeste, perto da Rua General Dutra)',
     premio:'+20 de carisma', dar:()=>efeitoCorpo({carisma:20}),
     quem:{ 'male-casual-hoodie-24':'Todo jogo tem um easter egg, mano. O nosso tem um num campo de futebol. Qual campo? Aí já é pedir demais.',
            'male-worker-24':'Quando reformei um campo, deixei uma coisa escondida perto da bandeirinha de escanteio. Não conto qual… ainda.',
