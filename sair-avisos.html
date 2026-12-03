@@ -1,0 +1,40 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex">
+<title>Sair da lista de e-mails · Matelândia 3D</title>
+<style>
+  body{margin:0;min-height:100vh;display:grid;place-items:center;background:#0f172a;color:#e2e8f0;font:16px/1.5 system-ui,sans-serif}
+  main{max-width:420px;padding:28px;margin:16px;background:#1e293b;border-radius:14px;text-align:center}
+  h1{font-size:20px;margin:0 0 10px}
+  a{color:#7dd3fc}
+</style>
+</head>
+<body>
+<main>
+  <h1 id="tit">Tirando você da lista…</h1>
+  <p id="msg">Só um instante.</p>
+  <p><a href="./">Voltar para Matelândia 3D</a></p>
+</main>
+<script>
+// Link "sair da lista" dos e-mails do jogo: grava avisosSair/{u} = k. A regra do banco só aceita se k for o
+// token que a própria pessoa gerou ao marcar a caixa (ele só existe no e-mail dela). Não precisa de login.
+(async()=>{
+  const q=new URLSearchParams(location.search), u=q.get('u')||'', k=q.get('k')||'';
+  const tit=document.getElementById('tit'), msg=document.getElementById('msg');
+  if(!/^[A-Za-z0-9]{10,40}$/.test(u)||!/^[A-Za-z0-9]{24,64}$/.test(k)){ tit.textContent='Link incompleto'; msg.textContent='Abra o link de sair direto do e-mail que você recebeu.'; return; }
+  try{
+    const r=await fetch(`https://matelandia-3d-default-rtdb.firebaseio.com/avisosSair/${u}.json`,{ method:'PUT', body:JSON.stringify(k) });
+    if(!r.ok) throw new Error(r.status);
+    tit.textContent='Pronto, você saiu da lista ✔';
+    msg.textContent='Não vamos mais mandar e-mails do jogo. Se mudar de ideia, é só marcar a caixa de novo na tela inicial do jogo.';
+  }catch(e){
+    tit.textContent='Não deu certo agora';
+    msg.textContent='Tente abrir o link de novo daqui a pouco. Ou desmarque a caixa de e-mails na tela inicial do jogo.';
+  }
+})();
+</script>
+</body>
+</html>

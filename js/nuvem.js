@@ -131,6 +131,29 @@ export async function comprarCasaNuvem(id, nome){
 export async function lerJogador(){ if(!nuvem.ok) return null; try{ return (await F.get(ref('jogadores/'+nuvem.uid))).val(); }catch(e){ console.warn('lerJogador',e); return null; } }
 export function gravarJogador(d){ if(!nuvem.ok) return; F.set(ref('jogadores/'+nuvem.uid),d).catch(e=>console.warn('gravarJogador',e)); }
 
+// Avisos por e-mail (03/12): só conta Google que MARCOU a caixa. avisos/{uid} = { email, nome, ok, k, t, jogo }
+// (só o dono e o admin leem). avisosSair/{uid} = k quando a pessoa clicou "sair da lista" no e-mail.
+// O e-mail só vai para o banco aqui, com o aceite; sem a caixa marcada nada é guardado.
+export async function lerAvisosNuvem(){
+  if(!nuvem.ok||!nuvem.conta) return null;
+  try{ const [a,s]=await Promise.all([F.get(ref('avisos/'+nuvem.uid)),F.get(ref('avisosSair/'+nuvem.uid))]); return { av:a.val(), sair:s.val() }; }
+  catch(e){ console.warn('lerAvisos',e); return null; }
+}
+export async function gravarAvisosNuvem(d){
+  if(!nuvem.ok||!nuvem.conta) return false;
+  try{
+    const u=au.currentUser; await u.getIdToken(true);   // o token precisa trazer o e-mail (a regra confere)
+    const email=u.email||u.providerData.find(p=>p.providerId==='google.com')?.email; if(!email) return false;
+    await F.set(ref('avisos/'+nuvem.uid),{ ...d, email });
+    await F.remove(ref('avisosSair/'+nuvem.uid));
+    return true;
+  }catch(e){ console.warn('gravarAvisos',e); return false; }
+}
+export async function mudarAvisosNuvem(campos){
+  if(!nuvem.ok||!nuvem.conta) return false;
+  try{ await F.update(ref('avisos/'+nuvem.uid),campos); return true; }catch(e){ console.warn('mudarAvisos',e); return false; }
+}
+
 // presença online (reserva do WebRTC): online/{sala}/{uid} = { n,p,x,z,r,a,vt,vh,e,c,t }, ~1×/s.
 // Quando a conexão direta entre navegadores falha (rede da escola, 4G), os jogadores ainda se veem por aqui.
 // Sai sozinho ao fechar a aba (onDisconnect).

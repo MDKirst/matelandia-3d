@@ -8,6 +8,7 @@ import { usarPersonagem } from './avatar.js';
 import { semRelevo } from './relevo.js';
 import { LEVE } from './config.js';
 import { nuvem, conectarNuvem, aoTrocarConta, entrarGoogle, sairGoogle, souAdmin, lerPersonagemInfo, baixarPersonagem } from './nuvem.js';
+import { estadoAvisos, ligarAvisos } from './avisos.js';
 
 // Maicon + os da Quaternius (assets/pessoas) + os pilotos do Couro & Asfalto
 export const PERSONAGENS = [
@@ -141,12 +142,23 @@ function mostrarConta(){
   if(!nuvem.ok){ c.style.display='none'; return; } c.style.display='';
   if(g){ const b=document.createElement('b'); b.textContent=g.nome||'conta Google';
     const s=Object.assign(document.createElement('button'),{className:'sair',textContent:'sair'}); s.onclick=sair;
-    c.replaceChildren('✔ Entrou como ',b,' · ',s);
+    c.replaceChildren('✔ Entrou como ',b,' · ',s,caixaAvisos());
     if(!$('nomeJog').value.trim()&&g.nome) $('nomeJog').value=g.nome.split(' ')[0].slice(0,16);
   } else {
     const b=Object.assign(document.createElement('button'),{id:'google',className:'sec',textContent:'Entrar com Google'}); b.onclick=entrar;
     c.replaceChildren(b,Object.assign(document.createElement('span'),{textContent:'guarda seus terrenos em qualquer aparelho'}));
   }
+}
+// aceite dos e-mails (só conta Google; começa desmarcada; sem marcar, o e-mail não vai para o banco)
+function caixaAvisos(){
+  const l=Object.assign(document.createElement('label'),{className:'avisos'});
+  const x=Object.assign(document.createElement('input'),{type:'checkbox',disabled:true});
+  l.append(x,' Quero receber por e-mail novidades do jogo e recados dos moradores (no máximo a cada 2 dias). Dá para sair quando quiser.');
+  estadoAvisos().then(v=>{ x.checked=v; x.disabled=false; });
+  x.onchange=async()=>{ x.disabled=true; const quer=x.checked;
+    if(!await ligarAvisos(quer)){ x.checked=!quer; alert('Não deu para salvar agora. Tente de novo mais tarde.'); }
+    x.disabled=false; };
+  return l;
 }
 async function entrar(){
   const b=$('google'); if(b){ b.disabled=true; b.textContent='Abrindo o Google…'; }

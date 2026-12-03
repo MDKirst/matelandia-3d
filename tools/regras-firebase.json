@@ -230,6 +230,65 @@
           ".validate": "$i.matches(/^[0-7]$/) && newData.isString() && newData.val().length <= 600000"
         }
       }
+    },
+    "avisos": {
+      ".read": "auth != null && auth.uid === 'MyJ32756ZkMyoQiaboetnmrVPgr2'",
+      "$uid": {
+        ".read": "auth != null && auth.uid === $uid",
+        ".write": "auth != null && auth.uid === $uid && auth.token.email != null",
+        ".validate": "newData.hasChildren(['email','nome','ok','k','t'])",
+        "email": {
+          ".validate": "newData.val() === auth.token.email"
+        },
+        "nome": {
+          ".validate": "newData.isString() && newData.val().length <= 24"
+        },
+        "ok": {
+          ".validate": "newData.isBoolean()"
+        },
+        "k": {
+          ".validate": "newData.isString() && newData.val().matches(/^[A-Za-z0-9]{24,64}$/)"
+        },
+        "t": {
+          ".validate": "newData.isNumber()"
+        },
+        "jogo": {
+          "amizade": {
+            "$id": {
+              ".validate": "$id.matches(/^[a-z0-9-]{1,32}$/) && newData.isNumber() && newData.val() >= 0 && newData.val() <= 5"
+            }
+          },
+          "ultimo": {
+            ".validate": "newData.isString() && newData.val().matches(/^[a-z0-9-]{1,32}$/)"
+          },
+          "segredos": {
+            ".validate": "newData.isNumber() && newData.val() >= 0 && newData.val() <= 50"
+          },
+          "pecas": {
+            ".validate": "newData.isNumber() && newData.val() >= 0 && newData.val() <= 50"
+          },
+          "final": {
+            ".validate": "newData.isBoolean()"
+          },
+          "visto": {
+            ".validate": "newData.isNumber()"
+          },
+          "$outro": {
+            ".validate": false
+          }
+        },
+        "$outro": {
+          ".validate": false
+        }
+      }
+    },
+    "avisosSair": {
+      ".read": "auth != null && auth.uid === 'MyJ32756ZkMyoQiaboetnmrVPgr2'",
+      "$uid": {
+        ".read": "auth != null && auth.uid === $uid",
+        ".write": "(auth != null && auth.uid === $uid) || (newData.isString() && newData.val() === root.child('avisos').child($uid).child('k').val())",
+        ".validate": "newData.isString() && newData.val().length <= 64"
+      }
     }
   }
 }
