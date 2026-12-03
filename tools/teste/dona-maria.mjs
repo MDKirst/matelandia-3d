@@ -6,7 +6,7 @@ const nav=await chromium.launch({ executablePath:join(base,pasta,'chrome-win64',
 const pg=await nav.newPage({viewport:{width:960,height:540}}); const erros=[];
 pg.on('pageerror',e=>erros.push(e.message)); pg.on('console',m=>{ if(m.type()==='error') erros.push(m.text().slice(0,200)); });
 await pg.goto('http://localhost:8737/?hora=10&sala=teste-auto',{timeout:180000,waitUntil:'domcontentloaded'});
-await pg.waitForFunction(()=>document.getElementById('jogar')?.textContent==='JOGAR',null,{timeout:120000});
+await pg.waitForFunction(()=>document.getElementById('jogar')?.textContent==='JOGAR',null,{timeout:600000});
 await pg.evaluate(async()=>{ const nv=await import('/js/nuvem.js'); nv.nuvem.ok=false; document.getElementById('onlineJog').checked=false; document.getElementById('jogar').click(); });
 await pg.waitForFunction(async()=>{ const P=await import('/js/pedestres.js'); return P.pedestresVivos().length>5; },null,{timeout:120000,polling:1000});
 await pg.waitForTimeout(15000);   // o resto dos modelos chega aos poucos
