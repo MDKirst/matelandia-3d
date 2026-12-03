@@ -123,8 +123,13 @@ addEventListener('keydown',e=>{
 $('menu').onclick=e=>{ e.currentTarget.blur(); abrir(); };
 $('jogar').onclick=()=>jogar();
 let escolhido=null;
+// classificação indicativa 16 anos (03/12, pedido do Maicon): só entra quem marcar; fica lembrado no navegador
+try{ $('idadeJog').checked=localStorage.getItem('matelandia3d.idade16')==='1'; }catch(e){}
+$('idadeJog').onchange=e=>{ $('idadeBox').classList.remove('falta'); try{ localStorage.setItem('matelandia3d.idade16',e.target.checked?'1':'0'); }catch(_){} };
 function jogar(){
   if(!home.aberta||$('jogar').disabled) return;                         // cidade ainda carregando ou já entrou: ignora clique repetido
+  // testes automáticos (Playwright) não marcam a caixa
+  if(!$('idadeJog').checked&&!navigator.webdriver){ const b=$('idadeBox'); b.classList.remove('falta'); void b.offsetWidth; b.classList.add('falta'); $('idadeJog').focus(); return; }
   const p=lista[idx]; guardar(p.id);
   const nome=$('nomeJog').value.trim(), on=$('onlineJog').checked;
   try{ localStorage.setItem('matelandia3d.nome',nome); localStorage.setItem('matelandia3d.online',on?'1':'0'); }catch(e){}

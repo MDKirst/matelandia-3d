@@ -25,6 +25,7 @@ import { iniciarSocorro, chamarSocorro, atualizarSocorro } from './socorro.js';
 import { iniciarEscola, atualizarEscola } from './escola.js';
 import { iniciarFluxos, atualizarFluxos } from './fluxos.js';
 import { arvores } from './marcos.js';
+import { atualizarEngracadas } from './engracadas.js';
 
 export const PESSOAS = ['male-casual','female-casual','male-shirt','female-dress','male-long-sleeve','female-tank-top','male-suit','female-alternative',
   'male-casual-2-24','female-casual-2-24','male-worker-24','female-worker-24','male-farmer-24','female-formal-24','male-casual-hoodie-24','female-suit-24','male-beach-24','male-suit-24','male-punk-24','female-jeans','dona-maria'];
@@ -258,8 +259,15 @@ let aoAtropelar=()=>{};
 export function quandoAtropelar(f){ aoAtropelar=f; }
 
 // jogador: {x,z, dirigindo, v (m/s), h, veic:{x,z,h,meio,larg,v}}; veiculos: [[x,z,ry,meio,larg]] (do jogador, estacionados e trânsito)
+let ultVeic=[];   // veículos do último quadro (as cenas engraçadas andam com a mesma colisão)
+// cenas engraçadas (engracadas.js): pedestre em modo 'cena' fica parado aqui e quem move é a cena
+export const cenaPed={ gente, animar:(p,n,v)=>animar(p,n,v), andar:(p,dx,dz)=>passo(p,dx,dz,ultVeic),
+  soltar(p,tipo,de){
+    if(tipo==='tropeco'){ p.modo='caido'; p.t=2.2; p.queda=0; p.ferido=false; p.vx=Math.sin(p.rumo)*1.4; p.vz=Math.cos(p.rumo)*1.4; p.vy=1.6; congelar(p); return; }
+    if(tipo==='fugir'&&de){ const ax=p.x-de.x, az=p.z-de.z, l=Math.hypot(ax,az)||1; p.modo='fugir'; p.fx=ax/l; p.fz=az/l; p.t=2.8; return; }
+    p.modo=p.r?'voltar':'conversa'; p.t=p.r?0:15; } };
 export function atualizarPedestres(dt, jog, veiculos=[]){
-  const {x:px, z:pz}=jog;
+  const {x:px, z:pz}=jog; ultVeic=veiculos;
   const hora=horaJogo(), limite=Math.round(QTD*fatorPessoas(hora));       // de madrugada a rua esvazia
   atualizarCaes(dt, jog, gente, fatorPessoas(hora));
   atualizarAnimais(dt, jog, gente, fatorPessoas(hora));
@@ -382,6 +390,7 @@ export function atualizarPedestres(dt, jog, veiculos=[]){
     p.obj.position.set(p.x,(p.pe||0)+p.y+(p.queda>0?0.12:0),p.z); p.obj.rotation.y=p.rumo; p.obj.rotation.x=-p.queda*Math.PI/2;
     if(dJog<RAIO_ANIMA&&p.modo!=='caido') p.mixer.update(dt);    // longe, congela a animação (economiza); deitado fica reto
   }
+  atualizarEngracadas(dt, jog);                                            // situações engraçadas (engracadas.js)
 }
 
 /* ───────── interação com o jogador ───────── */
