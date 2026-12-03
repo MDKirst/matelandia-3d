@@ -269,21 +269,25 @@
     #energia{flex:1 1 90px;min-width:90px} #energiaFundo{max-width:none}
     #online{flex-basis:100%;margin:0;font-size:11px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
     #online:empty{display:none}
+    /* 03/12: força/carisma (academia.js #corpo) numa 2ª linha DENTRO da barra, junto do "online" — antes vazava por cima do nome da rua */
+    #top::after{content:'';flex-basis:100%;order:9;height:0}
+    #corpo{order:10;margin:0!important;font-size:11px!important;white-space:nowrap}
+    #online{order:11;flex:1 1 0;min-width:0}
     #top:not(.fechado) #btns{flex-basis:100%;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;margin:6px 0 2px}
     #top:not(.fechado) #btns button{min-height:42px;padding:6px 4px;font-size:12px;white-space:normal}
     /* menu aberto: o que mora logo abaixo da barra (rua, minimapa, missão, chat fechado) ficava por cima dos botões — some até fechar */
     body:has(#top:not(.fechado)) :is(#street,#mini,#missao,#guia,#trabalho,#gps,#chat:not(.aberto)){visibility:hidden}
     /* minimapa no canto de cima; o canto de baixo à esquerda fica livre para o polegar */
-    #mini{left:auto;right:max(10px,env(safe-area-inset-right,0px));top:calc(env(safe-area-inset-top,0px) + 74px);bottom:auto;width:96px;height:96px;border-width:2px}
-    #missao,#guia,#trabalho,#gps{top:calc(env(safe-area-inset-top,0px) + 100px);bottom:auto;left:12px;right:118px;transform:none;padding:6px 10px}
+    #mini{left:auto;right:max(10px,env(safe-area-inset-right,0px));top:calc(env(safe-area-inset-top,0px) + 90px);bottom:auto;width:96px;height:96px;border-width:2px}
+    #missao,#guia,#trabalho,#gps{top:calc(env(safe-area-inset-top,0px) + 116px);bottom:auto;left:12px;right:118px;transform:none;padding:6px 10px}
     #missaoTxt,#guiaTxt,#trabalhoTxt,#gpsTxt{font-size:13px} #missaoSeta,#guiaSeta,#trabalhoSeta,#gpsSeta{font-size:20px}
-    #missao~#gps{top:calc(env(safe-area-inset-top,0px) + 176px)}
-    #chat{top:calc(env(safe-area-inset-top,0px) + 200px);bottom:auto;left:12px;width:auto;right:118px}
+    #missao~#gps{top:calc(env(safe-area-inset-top,0px) + 192px)}
+    #chat{top:calc(env(safe-area-inset-top,0px) + 216px);bottom:auto;left:12px;width:auto;right:118px}
     #chatLog div{font-size:12.5px}
     #chat.aberto{top:auto;bottom:calc(env(safe-area-inset-bottom,0px) + 230px);right:12px}
-    #trofeu{top:calc(env(safe-area-inset-top,0px) + 100px);left:12px;right:12px}
+    #trofeu{top:calc(env(safe-area-inset-top,0px) + 116px);left:12px;right:12px}
     /* nome da rua logo abaixo da barra, à esquerda do minimapa (embaixo ficam os dois polegares) */
-    #street{left:14px;right:118px;top:calc(env(safe-area-inset-top,0px) + 58px);bottom:auto;text-align:left;font-size:15px;line-height:1.15;max-width:none}
+    #street{left:14px;right:118px;top:calc(env(safe-area-inset-top,0px) + 74px);bottom:auto;text-align:left;font-size:15px;line-height:1.15;max-width:none}
     #trofeu:not(.on){transform:translateX(110vw)}
     #dica{bottom:calc(env(safe-area-inset-bottom,0px) + 250px);max-width:calc(100vw - 32px);text-align:center;font-size:14px}
     #aviso{top:38%;font-size:24px;width:calc(100vw - 40px)}
