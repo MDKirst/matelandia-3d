@@ -6,7 +6,8 @@ const fotos=join(dirname(fileURLToPath(import.meta.url)),'fotos'); mkdirSync(fot
 const FOTOS=process.argv[2]!=='0';
 const base=join(process.env.LOCALAPPDATA,'ms-playwright'), pasta=readdirSync(base).filter(n=>/^chromium-\d+$/.test(n)).sort().pop();
 const nav=await chromium.launch({ executablePath:join(base,pasta,'chrome-win64','chrome.exe'), headless:true, args:['--use-angle=swiftshader','--enable-unsafe-swiftshader','--ignore-gpu-blocklist'] });
-const pg=await (await nav.newContext({ viewport:{width:1280,height:720} })).newPage();
+const CEL=!!process.env.CEL, W=CEL?414:1280, H=CEL?896:720, tag=CEL?'cel':'pc';   // CEL=1: iPhone (modo leve, toque)
+const pg=await (await nav.newContext({ viewport:{width:W,height:H}, isMobile:CEL, hasTouch:CEL })).newPage();
 const erros=[]; pg.on('pageerror',e=>erros.push(e.message)); pg.on('console',m=>{ if(m.type()==='error') erros.push(m.text().slice(0,200)); });
 await pg.addInitScript(()=>{ if(!sessionStorage.getItem('limpo')){ for(const k of ['moradores','segredos','conversa']) localStorage.removeItem('matelandia3d.'+k); sessionStorage.setItem('limpo','1'); } });
 await pg.goto('http://localhost:8737/?sala=teste-segredos&hora=11',{waitUntil:'domcontentloaded',timeout:180000});
@@ -38,18 +39,19 @@ console.log('morador:',quem);
 await pg.evaluate(async()=>{ const M=await import('/js/moradores.js'), P=await import('/js/pedestres.js'); M._teste.abrirMorador(window.__p,P.falar); });
 await clicar(0); await clicar(0);
 const dica=await texto(); ok(/7 segredos/.test(dica),'dica na 1ª conversa: '+dica.slice(0,220));
-if(FOTOS) await pg.screenshot({path:join(fotos,'segredos-dica.png'),timeout:300000});
+if(FOTOS) await pg.screenshot({path:join(fotos,`segredos-dica-${tag}.png`),timeout:300000});
 await clicar(0);
 
 // 3) papo livre com amizade 1 → só repete a dica
 const abrirLivre=n=>pg.evaluate(async n=>{ const M=await import('/js/moradores.js'), P=await import('/js/pedestres.js'); const id=window.__p.modelo.nome;
   M._teste.dados.amizade[id]=n; M._teste.dados.ultima[id]=Date.now(); return M._teste.abrirMorador(window.__p,P.falar); },n);
-await abrirLivre(1); ok(await clicarTxt('segredo'),'opção 🥚 no papo livre');
+await abrirLivre(1); if(FOTOS) await pg.screenshot({path:join(fotos,`segredos-menu-${tag}.png`),timeout:300000}); ok(await clicarTxt('segredo'),'opção 🥚 no papo livre');
 ok(/amigo de verdade/.test(await texto()),'amizade 1: só a dica');
 // 4) amizade 3 → favor em troca
 await pg.evaluate(()=>document.getElementById('papo').classList.remove('on'));
 await abrirLivre(3); await clicarTxt('segredo'); const pedido=await texto();
 ok(/uma mão lava a outra/.test(pedido),'amizade 3: pede favor → '+pedido.slice(0,200));
+if(FOTOS) await pg.screenshot({path:join(fotos,`segredos-favor-${tag}.png`),timeout:300000});
 await clicarTxt('Pode deixar');
 const fav=await pg.evaluate(async()=>{ const C=await import('/js/conversa.js'); return C.favorAtual(); });
 ok(fav&&fav.segredo&&fav.valor===0,'favor guardado com segredo '+JSON.stringify(fav));
@@ -58,12 +60,14 @@ const saldo0=await pg.evaluate(()=>document.getElementById('saldo').textContent)
 await pg.evaluate(async f=>{ const C=await import('/js/conversa.js'); C.atualizarFavor({x:f.x,z:f.z}); },fav);
 const rev=await pg.evaluate(async sid=>{ const S=await import('/js/segredos.js'), Mp=await import('/js/mapa.js'); return { rev:!!S._testeSegredos.dados.revelados[sid], gps:Mp.gps.nome, aviso:document.getElementById('aviso').textContent }; },fav.segredo);
 ok(rev.rev&&/^Segredo:/.test(rev.gps),'revelado + GPS: '+rev.gps+' · '+rev.aviso);
+if(FOTOS){ await pg.waitForTimeout(400); await pg.screenshot({path:join(fotos,`segredos-revelou-${tag}.png`),timeout:300000}); }
 ok(saldo0===await pg.evaluate(()=>document.getElementById('saldo').textContent),'favor de segredo não paga M$');
 // 6) chegar perto → pega prêmio
 const peg=await pg.evaluate(async sid=>{ const S=await import('/js/segredos.js'), C=await import('/js/conquistas.js');
   const s=S._testeSegredos.SEGREDOS.find(q=>q.id===sid); const [x,z]=S._testeSegredos.posicao(s); const antes=document.getElementById('saldo').textContent;
   S.atualizarSegredos(0.016,{x,z}); return { achado:!!S._testeSegredos.dados.achados[sid], obj:!!S._testeSegredos.objs[sid], antes, depois:document.getElementById('saldo').textContent, aviso:document.getElementById('aviso').textContent, conq:C.tem('segredo') }; },fav.segredo);
 ok(peg.achado&&!peg.obj&&peg.conq,'pegou: '+peg.aviso+` (${peg.antes} → ${peg.depois})`);
+if(FOTOS) await pg.screenshot({path:join(fotos,`segredos-pegou-${tag}.png`),timeout:300000});
 // 7) os outros 6 → caçador
 const fim=await pg.evaluate(async()=>{ const S=await import('/js/segredos.js'), C=await import('/js/conquistas.js');
   for(const s of S._testeSegredos.SEGREDOS){ const [x,z]=S._testeSegredos.posicao(s); S.atualizarSegredos(0.016,{x,z}); }
@@ -71,7 +75,7 @@ const fim=await pg.evaluate(async()=>{ const S=await import('/js/segredos.js'), 
 ok(fim.n===7&&fim.cac,'7 de 7 + conquista: '+fim.aviso);
 
 // fotos dos ovos (de novo montados, sem achados)
-if(FOTOS){
+if(FOTOS&&process.argv[3]){
   await pg.evaluate(async()=>{ const S=await import('/js/segredos.js'); const d=S._testeSegredos.dados; d.achados={}; S._testeSegredos.montar(); });
   await pg.evaluate(async()=>{ const S=await import('/js/segredos.js'); S.atualizarSegredos(0,{x:1e6,z:1e6}); for(const k of ['hint','ajuda','atalhos','papo']){ const e=document.getElementById(k); if(e) e.style.display='none'; } });
   const so=process.argv[3];

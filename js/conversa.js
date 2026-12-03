@@ -61,7 +61,7 @@ if(aviso) new MutationObserver(()=>{ const t=aviso.textContent||'';
 /* ───────── lugares para os favores ───────── */
 const FIXOS=[ ['Prefeitura',271,11], ['Hospital Padre Tezza',-698,-51], ['Parque Farroupilha',-586,-80], ['Colégio Euclides',-770,177], ['Cemitério Municipal',-1240,480] ];
 let destinos=null;
-const bonito=n=>n.charAt(0)+n.slice(1).toLowerCase().replace(/(^|[\s·])(\p{L})/gu,(a,b,c)=>b+c.toUpperCase()).replace(/\b(De|Da|Do|Dos|Das|E)\b/g,s=>s.toLowerCase());
+const bonito=n=>(n.charAt(0)+n.slice(1).toLowerCase()).replace(/(^|[\s·])(\p{L})/gu,(a,b,c)=>b+c.toUpperCase()).replace(/\b(De|Da|Do|Dos|Das|E)\b/g,s=>s.toLowerCase());
 function montarDestinos(){
   const l=FIXOS.map(([nome,x,z])=>({nome,x,z}));
   const pub=window.__publicos||{};
