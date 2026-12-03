@@ -119,7 +119,19 @@ const nomeNeg=l=>l.negNome||`${TIPOS[l.negocio].nome} de ${l.donoNome||'Visitant
 const X0=1, X1=11, Z0=2, Z1=15, H=4.2, PORTA=[4.8,7.2];
 const lamb=c=>new THREE.MeshLambertMaterial({color:c});
 const MAT={ parede:lamb(0xf1ece2), base:lamb(0x6b6f73), vidro:new THREE.MeshLambertMaterial({color:0x9cc8e0,transparent:true,opacity:0.35}),
-  laje:lamb(0xbdbab2), madeira:lamb(0x8b5a2b), balcao:lamb(0xe7e2d8), metal:lamb(0x9ca3af), escuro:lamb(0x1f2937) };
+  laje:lamb(0xbdbab2), madeira:lamb(0x8b5a2b), balcao:lamb(0xe7e2d8), metal:lamb(0x9ca3af), escuro:lamb(0x1f2937),
+  caco:new THREE.MeshLambertMaterial({color:0xd6ecf7,transparent:true,opacity:0.8}) };
+// vidro quebrado pelos vândalos: rachaduras saindo do ponto da pedrada e um buraco no meio (desenhado em canvas, 1 textura só)
+let vidroQ=null;
+function matVidroQuebrado(){ return vidroQ ??= new THREE.MeshLambertMaterial({ map:texCache('vidroQuebrado',()=>{
+  const [cv,k]=telaTex(256,256); k.fillStyle='rgba(156,200,224,0.45)'; k.fillRect(0,0,256,256);
+  const cx=110+Math.random()*30, cy=120+Math.random()*30;
+  k.fillStyle='rgba(20,28,36,0.9)'; k.beginPath(); for(let i=0;i<14;i++){ const a=i/14*Math.PI*2, r=18+Math.random()*22; k.lineTo(cx+Math.cos(a)*r,cy+Math.sin(a)*r); } k.fill();   // buraco
+  k.strokeStyle='rgba(255,255,255,0.95)'; k.lineWidth=2;
+  for(let i=0;i<16;i++){ let a=i/16*Math.PI*2+Math.random()*0.3, x=cx, y=cy; k.beginPath(); k.moveTo(x,y);                                   // rachaduras radiais
+    for(let s=0;s<6;s++){ a+=(Math.random()-0.5)*0.5; x+=Math.cos(a)*(18+Math.random()*16); y+=Math.sin(a)*(18+Math.random()*16); k.lineTo(x,y); } k.stroke(); }
+  k.lineWidth=1.2; for(const r of [45,80]){ k.beginPath(); for(let i=0;i<=24;i++){ const a=i/24*Math.PI*2, rr=r+Math.random()*10; k.lineTo(cx+Math.cos(a)*rr,cy+Math.sin(a)*rr); } k.stroke(); }   // anéis
+  const t=new THREE.CanvasTexture(cv); t.colorSpace=THREE.SRGBColorSpace; return t; }), transparent:true, side:THREE.DoubleSide }); }
 function cx3(g,m,x0,x1,y0,y1,z0,z1){ const b=new THREE.Mesh(new THREE.BoxGeometry(x1-x0,y1-y0,z1-z0),m); b.position.set((x0+x1)/2,(y0+y1)/2,(z0+z1)/2); g.add(b); return b; }
 function texLetreiro(txt, ic, cor){ return texCache('letreiro|'+txt+'|'+ic+'|'+cor,()=>texLetreiro0(txt,ic,cor)); }
 function texLetreiro0(txt, ic, cor){
@@ -282,9 +294,24 @@ function montarPredio(l){
   // paredes: laterais e fundo inteiras; frente com vitrine dos dois lados da porta
   cx3(g,MAT.parede,X0,X0+0.2,0,H,Z0,Z1); cx3(g,MAT.parede,X1-0.2,X1,0,H,Z0,Z1); cx3(g,MAT.parede,X0,X1,0,H,Z1-0.2,Z1);
   const porta=T.oficina?[2,10]:PORTA;
+  const dn=meu(l)?danoDe(l.id):null, cacos=[];                                 // vândalos (03/12): só o dono vê o estrago (fica no navegador dele)
+  let pv=0;
   for(const [a,b] of [[X0,porta[0]],[porta[1],X1]]){ if(b-a<0.3) continue;
-    cx3(g,MAT.base,a,b,0,0.6,Z0,Z0+0.2); cx3(g,MAT.vidro,a,b,0.6,2.9,Z0+0.05,Z0+0.15); cx3(g,MAT.parede,a,b,2.9,H,Z0,Z0+0.2);
-    for(let x=a;x<=b+0.01;x+=(b-a)/Math.max(1,Math.round((b-a)/1.6))) cx3(g,MAT.escuro,x-0.04,x+0.04,0.6,2.9,Z0,Z0+0.2); }
+    cx3(g,MAT.base,a,b,0,0.6,Z0,Z0+0.2); cx3(g,MAT.parede,a,b,2.9,H,Z0,Z0+0.2);
+    const k=Math.max(1,Math.round((b-a)/1.6)), pa=(b-a)/k;
+    for(let i=0;i<k;i++,pv++){ const q=dn?.vidros.includes(pv);                // cada vidro da vitrine é uma peça: o quebrado troca de material
+      cx3(g,q?matVidroQuebrado():MAT.vidro,a+i*pa,a+(i+1)*pa,0.6,2.9,Z0+0.05,Z0+0.15);
+      if(q) for(let c=0;c<9;c++) cacos.push([a+i*pa+Math.random()*pa, Z0-0.2-Math.random()*1.1+(c%3===0?1.4:0)]); }   // cacos na calçada e alguns dentro
+    for(let x=a;x<=b+0.01;x+=pa) cx3(g,MAT.escuro,x-0.04,x+0.04,0.6,2.9,Z0,Z0+0.2); }
+  if(dn?.porta){                                                                 // porta de vidro arrancada: uma folha caída na calçada, outra escorada na vitrine (o vão fica livre)
+    const folha=(x,y,z,rx,rz)=>{ const f=new THREE.Group(); f.position.set(x,y,z); f.rotation.set(rx,0,rz); g.add(f);
+      cx3(f,MAT.metal,-0.55,0.55,0,0.06,-0.03,0.03); cx3(f,MAT.metal,-0.55,0.55,2.1,2.16,-0.03,0.03); cx3(f,MAT.metal,-0.55,-0.49,0,2.16,-0.03,0.03); cx3(f,MAT.metal,0.49,0.55,0,2.16,-0.03,0.03);
+      cx3(f,matVidroQuebrado(),-0.49,0.49,0.06,2.1,-0.01,0.01); };
+    folha((porta[0]+porta[1])/2+0.3,0.05,Z0-1.0,-Math.PI/2,0.35);
+    folha(Math.max(X0+0.7,porta[0]-0.75),0,Z0-0.45,-0.22,0);
+    for(let c=0;c<10;c++) cacos.push([porta[0]+Math.random()*(porta[1]-porta[0]), Z0-0.3-Math.random()*1.4]); }
+  if(cacos.length){ const im=new THREE.InstancedMesh(new THREE.BoxGeometry(0.12,0.01,0.08),MAT.caco,cacos.length), M=new THREE.Matrix4(), q=new THREE.Quaternion(), e=new THREE.Euler();
+    cacos.forEach(([x,z],i)=>{ q.setFromEuler(e.set(0,Math.random()*Math.PI,0)); im.setMatrixAt(i,M.compose(new THREE.Vector3(x,0.03,z),q,new THREE.Vector3(0.6+Math.random(),1,0.6+Math.random()))); }); g.add(im); }
   cx3(g,MAT.parede,porta[0],porta[1],T.oficina?3.4:2.6,H,Z0,Z0+0.2);                         // verga da porta
   if(T.oficina) for(let y=3.4;y<H;y+=0.12) cx3(g,MAT.metal,porta[0],porta[1],y,y+0.06,Z0-0.05,Z0);   // portão de enrolar aberto
   cx3(g,MAT.laje,X0-0.2,X1+0.2,H,H+0.3,Z0-0.2,Z1+0.2);                                        // laje
@@ -448,7 +475,87 @@ const reg=l=>{ salvo.negocios ??= {}; return salvo.negocios[l.id] ??= { coleta:D
 export const nomeDoNegocio=l=>l.negocio?nomeNeg(l):'';
 const pertoEscola=l=>Math.hypot(l.cx-(-731),l.cz-140)<250;                 // Colégio Euclides
 const bonusEscola=l=>TIPOS[l.negocio]?.escola&&pertoEscola(l)?1.5:1;
-export function caixa(l){ const T=TIPOS[l.negocio]; if(!T||!meu(l)) return 0; const h=Math.min(MAX_HORAS,(Date.now()-reg(l).coleta)/3.6e6); return Math.floor(h*T.hora*bonusEscola(l)/10)*10; }
+const rendaHora=l=>{ const T=TIPOS[l.negocio]; return T?T.hora*bonusEscola(l)*fatorDano(l):0; };
+export function caixa(l){ const T=TIPOS[l.negocio]; if(!T||!meu(l)) return 0; const h=Math.min(MAX_HORAS,(Date.now()-reg(l).coleta)/3.6e6); return Math.floor(h*rendaHora(l)/10)*10; }
+// deixa o caixa valendo `v` com a renda de agora (o roubo leva parte; o conserto muda a renda sem mexer no que já juntou).
+// Volta a data da coleta em vez de guardar um campo novo: a regra do banco (jogadores/{uid}/negocios) só aceita coleta e vendas.
+function fixarCaixa(l, v){ const r=rendaHora(l); if(r>0) reg(l).coleta=Date.now()-Math.max(0,v)/r*3.6e6; salvar(); }
+
+/* ───────── 🧱 vândalos (pedido do Maicon, 03/12) ─────────
+   De tempos em tempos (relógio de verdade: vale também com o jogo fechado) vândalos atacam cada comércio seu:
+   quebram 1 a 3 vidros da vitrine (às vezes a porta) e levam boa parte do caixa. Enquanto não conserta,
+   o comércio rende menos (cliente não gosta de loja quebrada). Consertar custa dinheiro (painel, V).
+   Moradia (casa, aluguel, kitnet) fica de fora. Estado só neste navegador (matelandia3d.vandalos). */
+const CHAVE_VAND='matelandia3d.vandalos', ATAQUE_MIN=4, ATAQUE_MAX=8, PRIMEIRO_MIN=2, PRIMEIRO_MAX=5;   // horas
+const PERDA_VIDRO=0.15, PERDA_PORTA=0.35, RENDA_MIN=0.2, CUSTO_VIDRO=0.015, CUSTO_PORTA=0.04;           // fração da renda / do preço do negócio
+const vand=(()=>{ try{ const d=JSON.parse(localStorage.getItem(CHAVE_VAND)); if(d&&d.lotes) return d; }catch(e){} return { lotes:{} }; })();
+const salvarVand=()=>{ try{ localStorage.setItem(CHAVE_VAND,JSON.stringify(vand)); }catch(e){} };
+const sorteioH=(a,b)=>(a+Math.random()*(b-a))*3.6e6;
+function danoDe(id){ const d=vand.lotes[id]; if(d&&!Array.isArray(d.vidros)) d.vidros=[]; return d||{ vidros:[], porta:false }; }
+const alvo=l=>l.negocio&&TIPOS[l.negocio]&&!TIPOS[l.negocio].residencial&&meu(l);
+export const nVidros=l=>{ const p=TIPOS[l.negocio]?.oficina?[2,10]:PORTA; let n=0; for(const [a,b] of [[X0,p[0]],[p[1],X1]]) if(b-a>=0.3) n+=Math.max(1,Math.round((b-a)/1.6)); return n; };
+function fatorDano(l){ const d=vand.lotes[l.id]; if(!d||!alvo(l)) return 1; return Math.max(RENDA_MIN,1-PERDA_VIDRO*(d.vidros?.length||0)-(d.porta?PERDA_PORTA:0)); }
+export const quebrado=l=>{ const d=vand.lotes[l.id]; return !!d&&alvo(l)&&((d.vidros?.length||0)>0||!!d.porta); };
+function custoConserto(l){ const d=danoDe(l.id), P=TIPOS[l.negocio].preco; return Math.round((d.vidros.length*CUSTO_VIDRO*P+(d.porta?CUSTO_PORTA*P:0))/10)*10; }
+const fmtHora=t=>new Date(t).toLocaleString('pt-BR',{ weekday:'short', hour:'2-digit', minute:'2-digit' });
+
+// um ataque num lote: quebra, rouba, guarda o resumo. Devolve o resumo (para avisar).
+function atacar(l, quando){
+  const d=vand.lotes[l.id] ??= { vidros:[], porta:false }; d.vidros ??= [];
+  const cx=caixa(l), roubo=Math.floor(cx*(0.4+Math.random()*0.3)/10)*10;
+  const livres=[...Array(nVidros(l)).keys()].filter(i=>!d.vidros.includes(i)).sort(()=>Math.random()-0.5);
+  const novos=livres.slice(0,1+Math.floor(Math.random()*3)), porta=!d.porta&&Math.random()<0.3;
+  d.vidros.push(...novos); if(porta) d.porta=true;
+  fixarCaixa(l, cx-roubo);                                               // com a renda já reduzida pelo estrago
+  const r={ t:quando, nome:nomeNeg(l), vidros:novos.length, porta, roubo }; d.ult=r; salvarVand();
+  if(abertos.has(l.id)) abrirNaTela(l);                                  // mostra o vidro quebrado
+  return r;
+}
+const textoAtaque=r=>`🧱 Vândalos atacaram ${r.nome}: `+[r.vidros?`${r.vidros} ${r.vidros>1?'vidros quebrados':'vidro quebrado'}`:'',r.porta?'porta arrancada':'',r.roubo?`levaram ${fmt(r.roubo)} do caixa`:'caixa vazio, não levaram nada'].filter(Boolean).join(', ');
+
+// notificação do sistema (PC e Android). Android só mostra pelo service worker; iPhone (Chrome/Safari fora da tela inicial) não tem.
+let swNotif=null;
+const podeNotificar=()=>'Notification' in window&&Notification.permission==='granted';
+async function registrarSw(){ if(!('serviceWorker' in navigator)) return null; try{ return swNotif ??= await navigator.serviceWorker.register('sw-notificacao.js'); }catch(e){ console.warn('sw',e); return null; } }
+async function notificar(titulo, corpo){
+  if(!podeNotificar()) return;
+  const op={ body:corpo, tag:'vandalos', renotify:true };
+  try{ new Notification(titulo,op); return; }catch(e){}                  // Android Chrome recusa o construtor
+  try{ const sw=await registrarSw(); await sw?.showNotification(titulo,op); }catch(e){ console.warn('notificação',e); }
+}
+async function pedirNotificacao(){
+  if(!('Notification' in window)){ avisar('Este navegador não mostra notificações (no iPhone, só com o jogo salvo na tela inicial)'); return; }
+  const p=await Notification.requestPermission();
+  if(p==='granted'){ registrarSw(); notificar('🔔 Matelândia 3D','Pronto! Você vai ser avisado quando vândalos atacarem seus comércios.'); avisar('🔔 Avisos ligados'); }
+  else avisar('Avisos bloqueados: dá para liberar nas configurações do site, no navegador');
+}
+
+let primeiraVolta=true, negociosLidos=false;
+function vigiarVandalos(){
+  if(!negociosLidos) return;                                             // antes do banco responder, todo lote parece sem negócio
+  const agora=Date.now(), feitos=[]; let algum=false;
+  for(const l of lotes){ if(!alvo(l)) continue; algum=true;
+    const d=vand.lotes[l.id] ??= { vidros:[], porta:false };
+    if(!d.prox){ d.prox=agora+sorteioH(PRIMEIRO_MIN,PRIMEIRO_MAX); salvarVand(); continue; }
+    for(let i=0;i<3&&agora>=d.prox;i++){ feitos.push(atacar(l,d.prox)); d.prox+=sorteioH(ATAQUE_MIN,ATAQUE_MAX); }   // fora do jogo: no máximo 3 por vez
+    if(agora>=d.prox) d.prox=agora+sorteioH(ATAQUE_MIN,ATAQUE_MAX);
+    salvarVand(); }
+  for(const id of Object.keys(vand.lotes)){ const l=lotes.find(q=>q.id===id); if(l&&!l.negocio){ delete vand.lotes[id]; salvarVand(); } }   // fechou/demoliu: some o estrago
+  if(!feitos.length){ if(algum) primeiraVolta=false; return; }
+  const roubo=feitos.reduce((s,r)=>s+r.roubo,0);
+  if(primeiraVolta&&feitos.some(r=>agora-r.t>60e3)){                     // aconteceu com o jogo fechado: resumo
+    const txt=`🧱 Enquanto você estava fora, vândalos atacaram ${feitos.length===1?feitos[0].nome:feitos.length+' vezes seus comércios'} e levaram ${fmt(roubo)}. Vá até lá e conserte (V)`;
+    avisoLongo(txt); notificar('🧱 Vândalos nos seus comércios',txt.slice(3));
+  } else for(const r of feitos){ avisoLongo(textoAtaque(r)+'. Conserte no painel (V)'); notificar('🧱 Vândalos em '+r.nome,textoAtaque(r).replace(/^🧱 Vândalos atacaram [^:]+: /,'')); }
+  primeiraVolta=false;
+}
+// o aviso normal some em 2,5 s: este repete para dar tempo de ler
+function avisoLongo(t){ avisar(t); setTimeout(()=>avisar(t),2400); setTimeout(()=>avisar(t),4800); }
+function consertar(l){
+  const v=custoConserto(l); if(salvo.saldo<v){ avisar(`Saldo insuficiente para o conserto (${fmt(v)})`); return false; }
+  const cx=caixa(l), d=danoDe(l.id); ganhar(-v); d.vidros=[]; d.porta=false; vand.lotes[l.id]=d; salvarVand();
+  fixarCaixa(l,cx); abrirNaTela(l); avisar(`🔧 Vidros e porta trocados (−${fmt(v)}). O movimento volta ao normal`); return true;
+}
 
 /* ───────── interface: cardápio e painel ───────── */
 let loteUI=null;
@@ -503,7 +610,7 @@ Continuar?`)) return;
   fecharUI(); avisar(T.residencial?'Construindo…':'Montando o comércio…');
   if(!await abrirNegocioNuvem(l.id,tipo)){ avisar('Não deu para abrir agora, tente de novo'); return; }
   if(l.blocos.size) limparBlocos(l);
-  ganhar(-T.preco); reg(l).coleta=Date.now(); reg(l).vendas=0; salvar();
+  ganhar(-T.preco); reg(l).coleta=Date.now(); reg(l).vendas=0; salvar(); delete vand.lotes[l.id]; salvarVand();   // prédio novo: sem estrago e o 1º ataque demora
   l.negocio=tipo; l.negNome=''; abrirNaTela(l);
   avisar(T.casa&&!T.hora?`${T.ic} Sua casa ficou pronta! V aqui para descansar`:T.residencial?`${T.ic} ${nomeNeg(l)} pronta para alugar!`:`${T.ic} ${nomeNeg(l)} abriu as portas!`);
   dispatchEvent(new CustomEvent('matelandia:negocio',{detail:{tipo, nome:nomeNeg(l)}}));
@@ -513,7 +620,7 @@ function abrirPainel(l){
   $('negTit').textContent=`${T.ic} ${nomeNeg(l)}`;
   $('negLista').replaceChildren();
   $('negInfo').textContent=T.kitnet?`Aluguel a receber: ${fmt(cx)}. São ${T.unidades} kitnets alugadas, rendendo ${fmt(T.hora)}/h juntas (junta até ${MAX_HORAS} h).`
-    :`Caixa: ${fmt(cx)} (rende ${fmt(T.hora)}/h, junta até ${MAX_HORAS} h). Vendas no balcão com você por perto: ${reg(l).vendas||0}.`;
+    :`Caixa: ${fmt(cx)} (rende ${fmt(Math.round(rendaHora(l)))}/h, junta até ${MAX_HORAS} h). Vendas no balcão com você por perto: ${reg(l).vendas||0}.`;
   const a=$('negAcoes'); a.replaceChildren();
   if(T.casa&&!T.hora){                                                    // casa para morar: descansar e demolir
     $('negInfo').textContent='Sua casa. Descansar enche a energia. No mapa ela aparece com 🏡.';
@@ -537,6 +644,15 @@ function abrirPainel(l){
   const ren=document.createElement('button'); ren.className='sec'; ren.textContent='✏️ Mudar nome';
   ren.onclick=()=>{ const r=prompt('Nome do seu comércio (até 24 letras). Deixe vazio para voltar ao nome padrão.', l.negNome||''); if(r===null) return;
     const nm=limparNomeNeg(r); l.negNome=nm; renomearNegocioNuvem(l.id,nm); abrirNaTela(l); fecharUI(); avisar(`Agora se chama: ${nomeNeg(l)}`); };
+  if(!T.residencial){                                                     // vândalos: estrago, último ataque, conserto e avisos
+    const d=danoDe(l.id), info=$('negInfo');
+    if(quebrado(l)) info.textContent+=` ⚠️ Quebrado: ${[d.vidros.length?`${d.vidros.length} de ${nVidros(l)} vidros`:'',d.porta?'porta':''].filter(Boolean).join(' e ')} — rendendo só ${Math.round(fatorDano(l)*100)}% (${fmt(Math.round(rendaHora(l)))}/h em vez de ${fmt(Math.round(T.hora*bonusEscola(l)))}/h).`;
+    if(d.ult) info.textContent+=` Último ataque de vândalos: ${fmtHora(d.ult.t)}, levaram ${fmt(d.ult.roubo)}.`;
+    if(quebrado(l)){ const v=custoConserto(l), con=document.createElement('button');
+      con.textContent=`🔧 Trocar ${[d.vidros.length?`${d.vidros.length} ${d.vidros.length>1?'vidros':'vidro'}`:'',d.porta?'a porta':''].filter(Boolean).join(' e ')} — ${fmt(v)}`;
+      con.disabled=salvo.saldo<v; con.title=con.disabled?'Saldo insuficiente':''; con.onclick=()=>{ if(consertar(l)) fecharUI(); }; a.append(con); }
+    if('Notification' in window&&Notification.permission==='default'){ const nb=document.createElement('button'); nb.className='sec'; nb.textContent='🔔 Me avisar quando atacarem';
+      nb.onclick=()=>{ fecharUI(); pedirNotificacao(); }; a.append(nb); } }
   a.append(rec,ren,fec); $('negocio').classList.add('on');
 }
 function fecharUI(){ $('negocio').classList.remove('on'); loteUI=null; }
@@ -571,6 +687,7 @@ ganchos.icone=l=>l.negocio&&TIPOS[l.negocio]?TIPOS[l.negocio].ic:null;   // mini
 ganchos.dica=l=>{
   if(!l.negocio) return '';
   const T=TIPOS[l.negocio];
+  if(meu(l)&&quebrado(l)) return `🧱 ${nomeNeg(l)} quebrado · V consertar`;
   if(meu(l)){ if(T.casa&&!T.hora) return `${T.ic} Sua casa · V descansar`; const c=caixa(l); return `${T.ic} ${nomeNeg(l)} · V ${T.residencial?'aluguel':'caixa'} ${fmt(c)}`; }
   return `${T.ic} ${nomeNeg(l)} · aberto`;
 };
@@ -584,6 +701,7 @@ export async function iniciarNegocios(){
       const nm=tipo?limparNomeNeg(ns[l.id].n):'';
       if(tipo===l.negocio&&nm===(l.negNome||'')&&(!tipo||abertos.has(l.id))) continue;
       l.negocio=tipo; l.negNome=nm; if(tipo) abrirNaTela(l); else fecharNaTela(l); }
+    if(!negociosLidos){ negociosLidos=true; setTimeout(vigiarVandalos,4000); setInterval(vigiarVandalos,10e3); }   // 4 s: dá tempo de os donos dos lotes chegarem; o intervalo segue (mais devagar) com a aba no fundo
   });
 }
 export function atualizarNegocios(dt, px, pz){
@@ -665,4 +783,4 @@ export function abrirBalcao(n, aplicar){
 $('balcaoFechar')?.addEventListener('click',()=>$('balcao').classList.remove('on'));
 $('balcao')?.addEventListener('click',e=>{ if(e.target.id==='balcao') $('balcao').classList.remove('on'); });
 // teste (console/tools/teste): monta um negócio no lote sem passar pelo banco
-export const _teste={ abrirNaTela, fecharNaTela };
+export const _teste={ abrirNaTela, fecharNaTela, vand, salvarVand, atacar, vigiarVandalos, consertar, caixa, fatorDano, custoConserto, abrirPainel };
