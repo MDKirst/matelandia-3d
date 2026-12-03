@@ -19,7 +19,7 @@ function toqueAcel(){ const t=performance.now()/1000; if(t-ultAcel<0.45){ pedido
 const digitando=()=>document.activeElement&&document.activeElement.tagName==='INPUT';
 
 // janela aberta (negócio, trabalhos, jornal, conquistas, foto): Esc fecha só ela; as outras teclas esperam
-const JANELAS='#negocio.on,#trabalhos.on,#jornal.on,#conquistas.on,#foto.on,#mapa.on,#gangue.on,#balcao.on,#papo.on';
+const JANELAS='#negocio.on,#trabalhos.on,#jornal.on,#conquistas.on,#foto.on,#mapa.on,#gangue.on,#balcao.on,#papo.on,#sino.on';
 export const janelaAberta=()=>document.querySelector(JANELAS);
 addEventListener('keydown',e=>{ const j=janelaAberta(); if(!j) return;
   e.stopImmediatePropagation();

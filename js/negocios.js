@@ -23,6 +23,7 @@ import { academiaAqui, efeitoCorpo, descreveCorpo, descontoCarisma, iniciarAcade
 import { acalmarCaes } from './caes.js';
 import { vida } from './luta.js';
 import { telaTex, texCache } from './canvastex.js';
+import { notificar as noSino } from './sino.js';
 
 // curvas de movimento por hora (as mesmas ideias do rotina.js)
 const C_PADARIA=[[0,0],[5.5,0.05],[6.3,1],[9,0.5],[11,0.3],[15,0.5],[16.5,0.9],[18.5,0.6],[20,0.1],[24,0]];
@@ -543,6 +544,7 @@ function vigiarVandalos(){
   for(const id of Object.keys(vand.lotes)){ const l=lotes.find(q=>q.id===id); if(l&&!l.negocio){ delete vand.lotes[id]; salvarVand(); } }   // fechou/demoliu: some o estrago
   if(!feitos.length){ if(algum) primeiraVolta=false; return; }
   const roubo=feitos.reduce((s,r)=>s+r.roubo,0);
+  for(const r of feitos) noSino('🧱',textoAtaque(r).replace(/^🧱 /,'')+'. Conserte no painel (V).',r.t);   // cada ataque fica no sininho, com a hora em que aconteceu
   if(primeiraVolta&&feitos.some(r=>agora-r.t>60e3)){                     // aconteceu com o jogo fechado: resumo
     const txt=`🧱 Enquanto você estava fora, vândalos atacaram ${feitos.length===1?feitos[0].nome:feitos.length+' vezes seus comércios'} e levaram ${fmt(roubo)}. Vá até lá e conserte (V)`;
     avisoLongo(txt); notificar('🧱 Vândalos nos seus comércios',txt.slice(3));

@@ -446,8 +446,8 @@ function quadro(){
   atualizarOnline(dt);
   { let d=null; for(const [x,z] of posicoesPolicia()){ const k=Math.hypot(x-p.x,z-p.z); if(d===null||k<d) d=k; } somSirene(d); }   // sirene pela viatura mais perto
   { const D3=veic.dirigindo, d2=(x,z)=>Math.hypot(x-p.x,z-p.z);                   // motor, trânsito, gente, cidade, passos
-    somMundo(dt,{ home:home.aberta, ape:estadoAPe,
-      motor:D3&&!home.aberta?{v:D3.v,vmax:D3.tipo.vmax,quebrado:D3.quebrado,deriva:D3.deriva}:null,
+    somMundo(dt,{ home:home.aberta, ape:D3?null:estadoAPe,                    // montado/dirigindo: sem passos
+      motor:D3&&!D3.montaria&&!home.aberta?{v:D3.v,vmax:D3.tipo.vmax,quebrado:D3.quebrado,deriva:D3.deriva}:null,   // cavalo não tem motor (só os cascos, som.js)
       carros:[...carros.filter(c=>c.r&&c.obj.visible).map(c=>[d2(c.obj.position.x,c.obj.position.z),c.v||0]), ...frota.filter(c=>c!==D3&&Math.abs(c.v||0)>0.5).map(c=>[d2(c.obj.position.x,c.obj.position.z),c.v])],
       pessoas:posicoesPedestres().map(([x,z])=>d2(x,z)), noite:quantoNoite() }); }
 
