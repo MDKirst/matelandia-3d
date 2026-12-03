@@ -14,6 +14,7 @@ import { bloqueado } from './mundo.js';
 import { horaJogo, fatorPessoas, posteEm } from './ceu.js';
 import { carregarModelo, falar } from './pedestres.js';
 import { prepararRodas, girarRodas, sentar, URBANA } from './moto.js';
+import { caixasVeiculos, penetracao } from './colisao.js';
 
 const QTD=porModo(9,4), LONGE=210, PERTO_MIN=45, PERTO_MAX=150;
 const MODELOS=['male-casual-hoodie-24','female-casual','male-casual','female-jeans','male-punk-24','female-tank-top'];
@@ -133,6 +134,10 @@ function mover(c,dt,jog){
   let q=naVia(c.via,c.s), x=q.x-q.uz*c.lat, z=q.z+q.ux*c.lat;
   if(trombaria(x,z,c.h)){                                                                 // calçada estreita (muro, casa): vai pra beira do asfalto
     c.s=s0; c.latAlvo=Math.sign(c.latAlvo||1)*(v.r.w/2-0.5);   // não anda pra frente, mas segue indo pro lado (senão ficava presa encostada)
+    q=naVia(c.via,c.s); x=q.x-q.uz*c.lat; z=q.z+q.ux*c.lat; }
+  // 03/12: não atravessa carro, viatura nem moto: para e cruza para o outro lado
+  if(caixasVeiculos().some(b=>penetracao(x,z,0.55,b))){
+    c.s=s0; c.lat=l0; c.v=0; if(Math.sign(c.latAlvo)===Math.sign(c.lat)) c.latAlvo=-c.latAlvo;
     q=naVia(c.via,c.s); x=q.x-q.uz*c.lat; z=q.z+q.ux*c.lat; }
   // rumo = direção do movimento (frente + lateral)
   const mx=q.ux*c.dir*c.v-q.uz*c.vl, mz=q.uz*c.dir*c.v+q.ux*c.vl;

@@ -15,6 +15,7 @@ import { pontoNaRua } from './socorro.js';
 import { prepararRodas, girarRodas, sentar, CHOPPER } from './moto.js';
 import { levarPancada, vida } from './luta.js';
 import * as veic from './veiculos.js';
+import { caixasVeiculos, empurrarFora, veiculoNaFrente } from './colisao.js';
 
 export const BONDES=[
   { nome:'Lobos do Asfalto',   cor:0x6b7280, ic:'🐺' },
@@ -72,7 +73,11 @@ function andarLider(b,m,dt){
   const [tx,tz]=b.rota[b.ri], dx=tx-m.x, dz=tz-m.z, d=Math.hypot(dx,dz);
   if(d<3){ b.ri++; return; }
   const alvoH=Math.atan2(-dx,-dz); let dh=alvoH-m.h; dh=Math.atan2(Math.sin(dh),Math.cos(dh));
-  m.h+=Math.max(-2.5*dt,Math.min(2.5*dt,dh)); const vAlvo=Math.abs(dh)>0.5?6:VEL; m.v+=(vAlvo-m.v)*Math.min(1,dt*1.5);
+  m.h+=Math.max(-2.5*dt,Math.min(2.5*dt,dh)); let vAlvo=Math.abs(dh)>0.5?6:VEL;
+  // 03/12: carro/viatura na frente → o bonde freia e espera (depois de 4 s passa por fora, empurrado pela colisão)
+  const frente=veiculoNaFrente(m.x,m.z,m.h,2.5+m.v*0.7,0.9,caixasVeiculos(),c=>c.tipo==='moto');
+  if(frente&&(m.espera=(m.espera||0)+dt)<4) vAlvo=0; else if(!frente) m.espera=0;
+  m.v+=(vAlvo-m.v)*Math.min(1,dt*(vAlvo<m.v?4:1.5));
   m.x+=-Math.sin(m.h)*m.v*dt; m.z+=-Math.cos(m.h)*m.v*dt; m.inc=-dh*0.6;
   const u=b.trilha[b.trilha.length-1]; if(Math.hypot(m.x-u[0],m.z-u[1])>1) { b.trilha.push([m.x,m.z]); if(b.trilha.length>60) b.trilha.shift(); }
 }
@@ -114,13 +119,16 @@ export function atualizarMotoqueiros(dt, jog){
     if(b.raiva>0){ b.raiva-=dt; if(Math.hypot(lider.x-jog.x,lider.z-jog.z)>180||b.motos.every(m=>m.caido>0)) b.raiva=0;
       if(b.raiva<=0){ b.trilha=[[lider.x,lider.z]]; b.rota=null; avisar(`${b.ic} Os ${b.nome} desistiram de você`); } }
     b.motos.forEach((m,k)=>{
-      if(m.caido>0){ m.caido-=dt; m.v=0; }
+      if(b.briga){ m.v=0; }                                              // briga de trânsito (brigas.js): o bonde desceu das motos
+      else if(m.caido>0){ m.caido-=dt; m.v=0; }
       else if(b.raiva>0) cacar(b,m,dt,jog,k);
       else if(k===0) andarLider(b,m,dt);
       else naTrilha(b,m,k,dt);
       const dj=Math.hypot(m.x-jog.x,m.z-jog.z); if(dj<200) longe=false;
       // atropelado pelo jogador (carro/moto andando)
       if(V&&m.caido<=0&&Math.abs(V.v)>4&&Math.hypot(m.x-V.obj.position.x,m.z-V.obj.position.z)<(V.comp||3)/2+0.8) derrubar(b,m,'Você atropelou um motoqueiro!');
+      // 03/12: nenhuma moto atravessa carro, viatura ou veículo do jogador (as do mesmo bonde andam em fila e não contam)
+      { const antes=m.bateuVeic; m.bateuVeic=empurrarFora(m,0.7,caixasVeiculos(),c=>c.tipo==='moto'); if(m.bateuVeic&&!antes) m.v*=0.4; }
       // pose: moto e piloto
       m.obj.position.set(m.x,0,m.z); m.obj.rotation.y=m.h;
       m.obj.rotation.z=THREE.MathUtils.lerp(m.obj.rotation.z, m.caido>0?1.35:Math.max(-0.4,Math.min(0.4,m.inc||0)), Math.min(1,dt*5));
@@ -142,5 +150,7 @@ export function golpearMotoqueiro(x,z,fx,fz,tipo){
       return true; } }
   return false;
 }
+// caixas das motos para a colisão dos outros (colisao.js): ~2,3 m × 0,9 m
+export const caixasMotos=()=>BONDES.flatMap(b=>b.ativo?b.motos.map(m=>({ x:m.x, z:m.z, h:m.h, meio:1.15, larg:0.45, ref:m, bonde:b, tipo:'moto', v:m.v })):[]);
 export const posicoesMotoqueiros=()=>BONDES.flatMap(b=>b.ativo?b.motos.map(m=>[m.x,m.z]):[]);
 export const _testeMoto={ BONDES, nascerBonde };

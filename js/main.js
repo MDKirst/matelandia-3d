@@ -67,6 +67,8 @@ import { tocarRadio, nomeRadio } from './radio.js';
 import { aoDescer, restaurarGaragem } from './garagem.js';
 import { cavalgar, montou, textoCavalo, quandoAvisarCavalo } from './cavalgar.js';
 import { atualizarLOD } from './lod.js';
+import { posicoesMotoqueiros, caixasMotos } from './motoqueiros.js';
+import { atualizarBrigas } from './brigas.js';
 quandoAvisarCavalo(t=>avisarTerreno(t));
 
 // borda visível do mundo
@@ -412,10 +414,13 @@ function quadro(){
   for(const [x,z] of posicoesPedestres()) outros.push([x,z,0.3,0.3]);   // o trânsito para para pedestre na pista
   for(const [x,z] of posicoesCriancas()) outros.push([x,z,0.8,0.4]);    // e para a criança de bike que cruzou na frente
   outros.push(...obstaculosGangues());                                   // e na barricada das gangues (à noite)
+  for(const [x,z] of posicoesMotoqueiros()) outros.push([x,z,1.2,0.5,0,0,1]);   // 03/12: e para as motos dos bondes (7º = moto)
+  for(const [x,z,,meio,larg] of posicoesPolicia()) outros.push([x,z,meio,larg]);   // e para as viaturas da perseguição
   atualizarTransito(dt,p.x,p.z,outros);
+  if(!home.aberta) atualizarBrigas(dt,{x:p.x,z:p.z});                   // briga de trânsito entre motoristas (brigas.js)
   if(!casa.dentro) atualizarCriancas(dt,{x:p.x,z:p.z,dirigindo:!!D,v:D?D.v:0});
   atualizarPedestres(dt,{x:p.x,z:p.z,dirigindo:!!D,v:D?D.v:0, veic:D&&!eu?{x:D.obj.position.x,z:D.obj.position.z,h:D.h,meio:D.comp/2,larg:D.larg/2,v:D.v}:null},
-    [...frota.filter(c=>c!==D).map(c=>[c.obj.position.x,c.obj.position.z,c.h,c.comp/2,c.larg/2]), ...posicoesTransito().filter(o=>!o[5]), ...posicoesPolicia()]);   // pedestre não atravessa veículo (o da BR alta passa por cima)
+    [...frota.filter(c=>c!==D).map(c=>[c.obj.position.x,c.obj.position.z,c.h,c.comp/2,c.larg/2]), ...posicoesTransito().filter(o=>!o[5]), ...posicoesPolicia(), ...caixasMotos().map(m=>[m.x,m.z,m.h,m.meio,m.larg])]);   // pedestre não atravessa veículo (o da BR alta passa por cima)
   if(!home.aberta) atualizarPolicia(dt,{x:p.x,z:p.z,dirigindo:!!D,v:D?D.v:0},prender);
   if(!home.aberta&&!casa.dentro) atualizarGangues(dt,{x:p.x,z:p.z,y:altura(p.x,p.z),dirigindo:!!D,caido:vida.caido>0||detido>0},
     (dano,fx,fz)=>{ if(levarPancada(dano,fx,fz)) somPancada(); return vida.caido>0; }, avisarTerreno);

@@ -137,6 +137,8 @@ export function atualizarTransito(dt, px, pz, outros){
       while(c.acum>=1){ c.acum-=1; const x=c.obj.position.x+fx*c.meio*0.75, z=c.obj.position.z+fz*c.meio*0.75;
         if(c.forte&&Math.random()<0.35) fogo(x,1.1,z,0.9); else fumaca(x,1.3,z,c.forte?0.8:0.3); }
       continue; }
+    if(c.briga>0){ c.v=0; c.freioLuz?.(true); continue; }   // briga de trânsito (brigas.js): carro parado no meio da rua, motorista lá fora
+    if(c.distraido>0) c.distraido-=dt;                         // motorista no celular (brigas.js): não freia para carro nem moto
     // tem algo até 9 m à frente, na mesma faixa?
     let livre=true, querDesv=0;
     if(buzinaJogador.ativa){ const fx=-Math.sin(buzinaJogador.h), fz=-Math.cos(buzinaJogador.h), dx=P.x-buzinaJogador.x, dz=P.z-buzinaJogador.z,
@@ -153,10 +155,10 @@ export function atualizarTransito(dt, px, pz, outros){
       if(folga<=0) return true; if(folga>1.7||(!c.r.mao&&ls<0)) return false;   // não cabe (ou está na contramão): para
       if(Math.abs(querDesv)<folga) querDesv=-lado*folga; return true; };
     const alto=altoNaRua(c.r,P.x,P.z);                         // na BR alta (trincheira): ignora o que está embaixo e vice-versa
-    for(const o of outros) if(!!o[5]===alto&&!(o[4]&&desviar(o[0],o[1],o[2],o[3]))) testar(o[0],o[1],o[2],o[3]);
+    for(const o of outros) if(!!o[5]===alto&&!(c.distraido>0&&o[6])&&!(o[4]&&desviar(o[0],o[1],o[2],o[3]))) testar(o[0],o[1],o[2],o[3]);   // o[6]: moto de bonde
     c.desv=(c.desv||0)+Math.max(-2*dt,Math.min(2*dt,querDesv-(c.desv||0)));
-    for(const d of carros) if(d!==c&&d.r&&d.obj.visible&&altoNaRua(d.r,d.obj.position.x,d.obj.position.z)===alto) testar(d.obj.position.x,d.obj.position.z,d.meio+c.meio-2.2,d.larg);
-    const lim=(c.r.tipo.startsWith('motorway')?Math.max(c.vCruz,24):c.vCruz)*(c.abrindo>0?1.3:1);
+    if(!(c.distraido>0)) for(const d of carros) if(d!==c&&d.r&&d.obj.visible&&altoNaRua(d.r,d.obj.position.x,d.obj.position.z)===alto) testar(d.obj.position.x,d.obj.position.z,d.meio+c.meio-2.2,d.larg);
+    const lim=(c.r.tipo.startsWith('motorway')?Math.max(c.vCruz,24):c.vCruz)*(c.abrindo>0?1.3:1)*(c.distraido>0?1.5:1);   // distraído: pé no fundo
     const lomb=lombadas.some(o=>{ const dx=o.x-P.x, dz=o.z-P.z, f=dx*P.ux+dz*P.uz; return f>-2&&f<16&&Math.abs(-dx*P.uz+dz*P.ux)<4; });
     c.vAlvo=livre?(lomb?Math.min(lim,3.5):lim):0;   // reduz antes do quebra-mola
     // preso há mais de 6 s (veículo estacionado na faixa, rua travada): longe do jogador some e
@@ -196,6 +198,9 @@ export function baterNoCarro(x,z,impacto){
   alvo.quebrado=40; alvo.forte=alvo.forte||impacto>14; alvo.v=0;
   return alvo;
 }
+
+// brigas.js: o motorista "pega o celular" por seg segundos (não freia para carro nem moto) · c.briga>0 segura o carro parado
+export function distrair(c, seg=12){ c.distraido=seg; }
 
 // para o minimapa e para a colisão do veículo do jogador
 export function posicoesTransito(){ return carros.filter(c=>c.r&&c.obj.visible).map(c=>[c.obj.position.x,c.obj.position.z,c.obj.rotation.y,c.meio,c.larg,altoNaRua(c.r,c.obj.position.x,c.obj.position.z)?1:0]); }   // 6º: na BR alta

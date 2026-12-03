@@ -24,6 +24,7 @@ import { nuvem } from './nuvem.js';
 import { somTiro, somPancada } from './som.js';
 import { multGolpe } from './academia.js';
 import { iniciarMotoqueiros, atualizarMotoqueiros, golpearMotoqueiro } from './motoqueiros.js';
+import { golpearBriga } from './brigas.js';
 
 const GANGUES=[
   { id:'corvos',   nome:'Corvos',   bairro:'Vila Nova',  ll:[-25.2422,-53.9916], cor:0xb91c1c, ic:'🐦‍⬛',
@@ -131,6 +132,7 @@ function hostil(g,fala){
 // soco/chute do jogador num membro (até 1,8 m na frente). Devolve true se acertou.
 export function golpearGangue(x,z,fx,fz,tipo){
   if(golpearMotoqueiro(x,z,fx,fz,tipo)) return true;
+  if(golpearBriga(x,z,fx,fz,tipo)) return true;                     // separar briga de trânsito (brigas.js)
   for(const g of GANGUES) for(const p of g.membros){ if(p.caido) continue;
     const ax=p.x-x, az=p.z-z, d=Math.hypot(ax,az);
     if(tipo==='tiro'){ if(naMira(ax,az,fx,fz)<0) continue; } else if(d>1.8||(ax*fx+az*fz)/(d||1)<0.35) continue;

@@ -16,6 +16,8 @@ import { LEVE } from './config.js';
 import { jogador, suporte } from './avatar.js';
 import { vida, poseGolpe } from './luta.js';
 import { somPancada } from './som.js';
+import { caixasVeiculos, veiculoBate } from './colisao.js';
+import { dirigindo } from './veiculos.js';
 
 const MAX_ESTRELAS=5;
 const VIATURAS=[0,1,3,4,5,5];                 // viaturas atrás do jogador por nº de estrelas
@@ -315,7 +317,10 @@ export function atualizarPolicia(dt, jog, prender){
     else { const curva=Math.abs(dh)>0.6?9:Math.abs(dh)>0.25?16:99;            // reduz para fazer a esquina
       const vmax=Math.min(curva,d>40?velViatura():d>18?15:8); c.v+=Math.sign(vmax-c.v)*Math.min(Math.abs(vmax-c.v),14*dt); c.h+=Math.max(-2.4*dt,Math.min(2.4*dt,dh)); }
     const fx=-Math.sin(c.h), fz=-Math.cos(c.h), nx=c.x+fx*c.v*dt, nz=c.z+fz*c.v*dt;
+    // 03/12: viatura também não atravessa carro do trânsito, moto, outra viatura nem veículo parado (o do jogador ela pode encostar)
+    const outro=Math.abs(c.v)>0.05&&veiculoBate(nx,nz,c.h,c.meio,c.larg,caixasVeiculos(),b=>b.ref===c||(b.tipo==='frota'&&b.ref===dirigindo));
     if(bloqueado(nx+fx*c.meio*Math.sign(c.v||1),nz+fz*c.meio*Math.sign(c.v||1))){ if(c.re<=0) c.re=0.7; }
+    else if(outro){ if(outro.tipo==='transito'&&Math.abs(c.v)>4){ outro.ref.bravo=3; outro.ref.buzinou=false; } c.v*=0.2; if(c.re<=0&&c.v>=0) c.re=0.5; }
     else { c.x=nx; c.z=nz; }
     // travou mesmo assim: reaparece no próximo ponto da rota (longe) ou na rua mais perto
     c.travado+=dt; if(c.travado>3){ if(Math.hypot(c.x-c.ult[0],c.z-c.ult[1])<3){ const n=(c.rota&&c.rota[1])||maisPerto(c.x,c.z).p; c.x=n[0]; c.z=n[1]; c.re=0; c.recalc=0; } c.travado=0; c.ult=[c.x,c.z]; }
