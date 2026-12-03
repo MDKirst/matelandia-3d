@@ -3,6 +3,7 @@
 // recolhe a renda com V. A balada pisca no minimapa até alguém comprar. Os lugares e preços estão em
 // especiais-dados.js; a compra usa o mesmo caminho dos terrenos (lotes/{id} no Firebase).
 import * as THREE from 'three';
+import { juntarEstaticos } from './juntar.js';
 import { $ } from './cena.js';
 import { lotes, ganchos, meu, salvo, salvar, ganhar, fmt, avisarTerreno as avisar } from './terrenos.js';
 import { luzExtra, porLuz, TEX_QUENTE, horaJogo } from './ceu.js';
@@ -153,6 +154,7 @@ const prontos=[];
 export function iniciarEspeciais(){
   for(const l of lotes){ if(!l.especial) continue;
     const m=l.especial.tipo==='posto'?montarPosto(l):montarBalada(l);
+    if(m.balada){ const B=m.balada; juntarEstaticos(m.g,new Set([B.globo,B.teto,B.ladrilhos,...[].concat(B.feixes||[])].filter(Boolean))); } else juntarEstaticos(m.g);   // peso: peças paradas viram 1 malha por material
     l.grupo.add(m.g); m.lg.position.copy(l.grupo.position); m.lg.rotation.copy(l.grupo.rotation); porLuz(m.lg);
     prontos.push({ l, ...m });
     if(meu(l)) reg(l); }   // dono: começa a contar a renda

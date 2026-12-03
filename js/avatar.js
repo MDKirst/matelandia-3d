@@ -11,7 +11,7 @@ import { DUR } from './luta.js';
 import { acharArma } from './tiro.js';
 import { emprestarDancas, nomeDanca } from './dancas.js';
 
-export const jogador = new THREE.Group(); scene.add(jogador);
+export const jogador = new THREE.Group(); scene.add(jogador); jogador.userData.jogador=true;   // lod.js nunca simplifica o jogador
 const sombra = new THREE.Mesh(new THREE.CircleGeometry(0.45,24).rotateX(-Math.PI/2), new THREE.MeshBasicMaterial({color:0,transparent:true,opacity:.35,depthWrite:false}));
 sombra.position.y=0.03; jogador.add(sombra);
 export const suporte = new THREE.Group(); jogador.add(suporte);

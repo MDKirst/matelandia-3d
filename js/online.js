@@ -114,7 +114,7 @@ async function receber(id,d,fb=false){
   const uid=typeof d.u==='string'?d.u.slice(0,64):null;
   if(!fb&&uid){ if(uid===nuvem.uid) return; if(online.outros.has('fb:'+uid)) remover('fb:'+uid); }   // a conexão direta chegou: sai a cópia do Firebase
   let o=online.outros.get(id);
-  if(!o){ o={ id, fb, uid, cor:corDe(uid||id), x:d.x, z:d.z, r:d.r||0, alvo:{...d}, visto:0, grupo:new THREE.Group(), boneco:null, veic:null, vt:null, mixer:null, acoes:{}, atual:null, nome:'' };
+  if(!o){ o={ id, fb, uid, cor:corDe(uid||id), x:d.x, z:d.z, r:d.r||0, alvo:{...d}, visto:0, grupo:Object.assign(new THREE.Group(),{userData:{semSumir:true}}), boneco:null, veic:null, vt:null, mixer:null, acoes:{}, atual:null, nome:'' };
     scene.add(o.grupo); online.outros.set(id,o); hud(); }
   if(uid&&o.uid!==uid){ o.uid=uid; o.cor=corDe(uid); o.nome=''; }
   o.alvo=d; o.visto=performance.now();

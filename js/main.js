@@ -66,6 +66,7 @@ import { cameraFrontal } from './camfrontal.js';
 import { tocarRadio, nomeRadio } from './radio.js';
 import { aoDescer, restaurarGaragem } from './garagem.js';
 import { cavalgar, montou, textoCavalo, quandoAvisarCavalo } from './cavalgar.js';
+import { atualizarLOD } from './lod.js';
 quandoAvisarCavalo(t=>avisarTerreno(t));
 
 // borda visível do mundo
@@ -489,6 +490,7 @@ function quadro(){
   }
   { const D4=veic.dirigindo, vs=posicoesTransito().concat(posicoesPolicia());          // faróis: trânsito, polícia e o seu
     if(D4&&!D4.montaria) vs.push([D4.obj.position.x,D4.obj.position.z,D4.h,D4.comp/2,D4.larg/2]);
+    atualizarLOD();                                                                   // gente de longe simplificada / some (lod.js)
     if(casa.dentro) renderer.render(cenaCasa,camera); else desenhar(vs, home.aberta?[]:[jogador, D4&&D4.obj]); if(talvezFotografar(renderer.domElement)) conquista('fotografo'); }
 }
 

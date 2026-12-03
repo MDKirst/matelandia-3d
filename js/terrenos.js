@@ -6,6 +6,7 @@
 //    1–8 escolhem o bloco; clique esquerdo coloca, direito tira (no celular: botão Colocar/Tirar).
 //  - Blocos de 1 m em grade alinhada com o lote; texturas desenhadas aqui (nada de outro jogo).
 import * as THREE from 'three';
+import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { scene, camera, cv, flat, $ } from './cena.js';
 import { ruas, predios } from './cidade.js';
 import { bloqueado, definirBloqueioExtra } from './mundo.js';
@@ -152,6 +153,7 @@ const LIMITE_NOVOS=200, LIMITE_PEQ=40, LIMITE_GRA=30;
 function dentroPoly(x,z,pts){ let c=false; for(let i=0,j=pts.length-1;i<pts.length;j=i++){ const a=pts[i],b=pts[j]; if((a[1]>z)!==(b[1]>z)&&x<(b[0]-a[0])*(z-a[1])/(b[1]-a[1])+a[0]) c=!c; } return c; }
 
 /* ───────── placa ───────── */
+const GEO_POSTES=mergeGeometries([-0.9,0.9].map(x=>new THREE.BoxGeometry(0.1,1.4,0.1).translate(x,0.7,0)),false), MAT_POSTE=new THREE.MeshLambertMaterial({color:0x6b4f36});
 function placa(l1,l2,cor){
   const t=texCache('placa|'+l1+'|'+l2+'|'+cor,()=>{ const [c,k]=telaTex(512,256);
   k.fillStyle=cor; k.fillRect(0,0,512,256); k.strokeStyle='#fff'; k.lineWidth=12; k.strokeRect(8,8,496,240);
@@ -160,11 +162,13 @@ function placa(l1,l2,cor){
   const t=new THREE.CanvasTexture(c); t.colorSpace=THREE.SRGBColorSpace; return t; });
   const g=new THREE.Group();
   const quadro=new THREE.Mesh(new THREE.PlaneGeometry(2.4,1.2),new THREE.MeshBasicMaterial({map:t,side:THREE.DoubleSide})); quadro.position.y=1.9; g.add(quadro);
-  for(const x of [-0.9,0.9]){ const p=new THREE.Mesh(new THREE.BoxGeometry(0.1,1.4,0.1),new THREE.MeshLambertMaterial({color:0x6b4f36})); p.position.set(x,0.7,0); g.add(p); }
+  g.add(new THREE.Mesh(GEO_POSTES,MAT_POSTE));   // os 2 postes numa malha, material único (eram 2 objetos e 2 materiais por placa)
   return g;
 }
 const matChao=new THREE.MeshBasicMaterial(flat({color:0x9c8a6a,transparent:true,opacity:0.35}));
 const matEstaca=new THREE.MeshLambertMaterial({color:0xf97316});
+const geoEstacas=new Map();   // peso (03/12): as 4 estacas do lote numa malha só (eram 4 objetos por lote)
+function estacas(w,d){ const k=w+'x'+d; if(!geoEstacas.has(k)) geoEstacas.set(k,mergeGeometries([[0,0],[w,0],[0,d],[w,d]].map(([x,z])=>new THREE.BoxGeometry(0.12,0.9,0.12).translate(x,0.45,z)),false)); return geoEstacas.get(k); }
 
 function montarLote(c,idx){
   const id=Math.round(c.cx)+'_'+Math.round(c.cz);
@@ -172,7 +176,7 @@ function montarLote(c,idx){
   // chão do lote (também é o alvo do raio da construção)
   const w=c.w||W, d=c.d||D;                                        // lote especial (posto, balada) tem tamanho próprio
   const chao=new THREE.Mesh(new THREE.PlaneGeometry(w,d,3,6).rotateX(-Math.PI/2).translate(w/2,0,d/2),matChao); chao.renderOrder=-6.6; grupo.add(chao);
-  for(const [x,z] of [[0,0],[w,0],[0,d],[w,d]]){ const e=new THREE.Mesh(new THREE.BoxGeometry(0.12,0.9,0.12),matEstaca); e.position.set(x,0.45,z); grupo.add(e); }
+  grupo.add(new THREE.Mesh(estacas(w,d),matEstaca));
   const l={id, A:c.A, t:c.t, n:c.n, preco:c.preco||Math.round((w*d*(22+((idx*37)%17)))/500)*500, w, d, especial:c.especial||null, grupo, chao, placa:null, blocos:new Map(), ocupa:new Set(), inst:[]};
   l.cx=c.cx; l.cz=c.cz;
   scene.add(grupo); trocarPlaca(l);

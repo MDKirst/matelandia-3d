@@ -5,6 +5,7 @@
 // do tipo (rotina.js). Cada compra feita na frente do dono rende na hora; fora do jogo o caixa
 // acumula pela renda/hora (até 8 h) e o dono recolhe com V.
 import * as THREE from 'three';
+import { juntarEstaticos } from './juntar.js';
 import { clone as clonarEsqueleto } from 'three/addons/utils/SkeletonUtils.js';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
@@ -360,7 +361,7 @@ function animar(b,nome,vel=1){ const a=b.acoes[nome]||b.acoes.parado; if(!a) ret
 const abertos=new Map();   // id → { l, g, atendente, clientes:[], prox }
 function abrirNaTela(l){
   fecharNaTela(l); if(!l.negocio) return;
-  const g=montarPredio(l); l.grupo.add(g);
+  const g=montarPredio(l); juntarEstaticos(g); l.grupo.add(g);   // peso (03/12): prateleiras, balcão, vitrine… viram 1 malha por material
   const n={ l, g, atendente:null, clientes:[], prox:2+Math.random()*4 };
   { const lg=new THREE.Group(), F=g.userData.fundo; lg.position.copy(l.grupo.position); lg.rotation.copy(l.grupo.rotation);   // à noite: letreiro aceso, salão iluminado e luz na calçada
     const LL=g.userData.letLuz||[X1-X0, g.userData.letY?0.8:1.1, (X0+X1)/2, g.userData.letY||H-0.6, Z0-(g.userData.letY?0.23:0.07)];   // [larg, alt, x, y, z] do letreiro
