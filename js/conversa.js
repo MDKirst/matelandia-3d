@@ -15,6 +15,7 @@ import { contar } from './conquistas.js';
 import { noticiasRecentes } from './jornal.js';
 import { saudacao } from './rotina.js';
 import { perguntarIA, iaLigada, iaRestante } from './ia-papo.js';
+import { segredoDe, AMIZADE_SEGREDO, revelarSegredo, marcarDeNovo } from './segredos.js';
 import { EXTRA, REACOES, REACAO_DE, FOFOCAS, DICAS, PEDIDOS, SEM_FAVOR, OBRIGADO, CONSPIRA, CONSPIRA_RESPOSTAS, CONSPIRA_REACAO } from './conversa-dados.js';
 
 const CHAVE='matelandia3d.conversa', VALE_MS=25*60e3, FAVOR_CADA_MS=4*60e3, RAIO_CHEGOU=18;
@@ -79,14 +80,18 @@ function escolherDestino(px,pz){
 }
 
 /* ───────── favor ───────── */
-function pedirFavor(p, m, id){
+// seg (03/12): favor em troca do lugar de um segredo (segredos.js) — não paga M$, paga com a informação
+function pedirFavor(p, m, id, seg=null){
   const ex=EXTRA[id]||{ item:'uma encomenda' };
   if(dados.favor){ const f=dados.favor;
     return f.id===id?{ txt:`E aí, já levou ${f.item} ${f.lugar}? Tô contando com você!`, desistir:true }
                     :{ txt:`Você já tá fazendo um favor pra ${f.quem}. Termina esse primeiro!` }; }
-  if(Date.now()-(dados.ultFavor[id]||0)<FAVOR_CADA_MS) return { txt:sorteia(SEM_FAVOR) };
+  if(!seg&&Date.now()-(dados.ultFavor[id]||0)<FAVOR_CADA_MS) return { txt:sorteia(SEM_FAVOR) };
   const d=escolherDestino(p.x,p.z), dist=Math.hypot(d.x-p.x,d.z-p.z);
-  const valor=Math.round((150+dist*0.8)/10)*10;
+  const valor=seg?0:Math.round((150+dist*0.8)/10)*10;
+  if(seg) return { txt:`Tá bom, tá bom… eu conto onde fica o ${seg.nome}. Mas uma mão lava a outra: leva ${ex.item} ${d.no} ${d.nome} pra mim? Entregou, eu te conto tudinho.`,
+    aceitar:()=>{ dados.favor={ id, quem:m.nome, item:ex.item, lugar:d.no+' '+d.nome, x:d.x, z:d.z, valor:0, segredo:seg.id }; salvar();
+      marcarDestino(d.x,d.z,`Favor: ${d.nome}`,p.x,p.z); avisar(`📦 Favor pra ${m.nome} (em troca do segredo): leve ${ex.item} até ${d.nome}`); } };
   return { txt:sorteia(PEDIDOS).replace('{item}',ex.item).replace('{lugar}',d.no+' '+d.nome)+`\n\nPago ${fmt(valor)}.`,
     aceitar:()=>{ dados.favor={ id, quem:m.nome, item:ex.item, lugar:d.no+' '+d.nome, x:d.x, z:d.z, valor }; salvar();
       marcarDestino(d.x,d.z,`Favor: ${d.nome}`,p.x,p.z); avisar(`📦 Favor pra ${m.nome}: leve ${ex.item} até ${d.nome}`); } };
@@ -97,8 +102,9 @@ export function atualizarFavor(jog){
   const f=dados.favor; if(!f) return;
   if(Math.hypot(jog.x-f.x,jog.z-f.z)>RAIO_CHEGOU) return;
   if(gps.nome?.startsWith('Favor:')) limparGPS();
-  ganharM(f.valor); dados.ultFavor[f.id]=Date.now(); dados.favores++; dados.favor=null; salvar();
+  if(f.valor) ganharM(f.valor); dados.ultFavor[f.id]=Date.now(); dados.favores++; dados.favor=null; salvar();
   lembrar('favor'); contar('camarada',5,'favores');
+  if(f.segredo){ revelarSegredo(f.segredo, f.quem, jog); return; }
   avisar(`✅ Favor feito pra ${f.quem}: +${fmt(f.valor)} · "${sorteia(OBRIGADO)}"`);
 }
 export const favorAtual=()=>dados.favor;
@@ -153,10 +159,20 @@ export function papoLivre(p, m, id, ui, abertura){
     return [['Quais as novidades?', ()=>tela(novidade(id, ui.outros))],
             ['🌀 Essa cidade tá estranha, né?', misterio],
             ['Precisa de alguma ajuda?', ()=>favor()],
+            ...(seg()&&!seg().achado?[['🥚 Sabe de algum segredo?', segredo]]:[]),
             ['Me dá uma dica?', ()=>tela(sorteia(DICAS))],
             ['Até mais!', ui.fechar]];
   };
-  const favor=()=>{ const r=pedirFavor(p,m,id);
+  // segredos (03/12): dica com pouca amizade; com ❤❤❤ conta o lugar em troca de um favor
+  const seg=()=>segredoDe(id);
+  const segredo=()=>{ const s=seg(); if(!s) return;
+    if(s.revelado) return ui.mostrar(m.nome, m.quem, ui.cor, `Já te contei, ué! O ${s.ic} ${s.nome} fica ${s.lugar}.`,
+      [['Marca no GPS pra mim?', ()=>{ marcarDeNovo(s.id,{x:p.x,z:p.z}); ui.fechar(); avisar(`🥚 ${s.nome} marcado no GPS`); }], ['Valeu!', ()=>tela('Mais alguma coisa?')]]);
+    if((ui.amizade|0)<AMIZADE_SEGREDO) return tela(`"${s.dica}"
+
+O lugar certinho eu só conto pra quem é amigo de verdade (❤❤❤). Volta pra conversar mais comigo!`);
+    favor(s); };
+  const favor=(s=null)=>{ const r=pedirFavor(p,m,id,s);
     const b=[]; if(r.aceitar) b.push(['Pode deixar, eu levo!', ()=>{ r.aceitar(); ui.fechar(); }], ['Agora não dá.', ()=>tela('Tudo bem! Se mudar de ideia, é só falar.')]);
     else if(r.desistir) b.push(['Já vou, já vou!', ui.fechar], ['Desisto, foi mal.', ()=>{ desistir(); tela('Ah… tudo bem. Eu dou um jeito.'); }]);
     else b.push(['Beleza!', ()=>tela('Mais alguma coisa?')]);

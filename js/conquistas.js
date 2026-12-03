@@ -29,6 +29,8 @@ export const LISTA = [
   ['marombeiro',  '🏋️', 'Marombeiro',              'Chegou a 50 de força na academia'],
   ['carismatico', '✨', 'Carismático',             'Chegou a 50 de carisma'],
   ['camarada',    '🤝', 'Gente boa',               'Fez 5 favores para os moradores'],
+  ['segredo',     '🥚', 'Boca de siri',           'Achou um segredo que um morador te contou'],
+  ['cacador',     '🏆', 'Caçador de segredos',     'Achou os 7 segredos de Matelândia'],
   ['outro_lado',  '🚪', 'Do outro lado',           'Juntou o plano dos moradores e foi à Prefeitura à meia-noite'],
 ];
 const CHAVE='matelandia3d.conquistas';

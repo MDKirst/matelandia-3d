@@ -9,6 +9,7 @@ import { $ } from './cena.js';
 import { horaJogo } from './ceu.js';
 import { ganhar } from './conquistas.js';
 import { papoLivre, atualizarFavor } from './conversa.js';
+import { dicaPrimeira, atualizarSegredos } from './segredos.js';
 
 const CHAVE = 'matelandia3d.moradores', PECAS_PRECISA = 7, ESPERA_MS = 90e3;
 const PREFEITURA = [271, 11], RAIO_PREF = 45;
@@ -356,7 +357,18 @@ export function abrirMorador(p, falar){
       if(dados.pecas.length===PECAS_PRECISA) setTimeout(()=>avisar('🚪 Plano completo! Vá à Prefeitura entre 0h e 1h.'),600);
       else avisar(`🧩 Peça do plano: ${dados.pecas.length} de ${PECAS_PRECISA}`); }
     else avisar(`❤ Amizade com ${m.nome}: ${n+1} de 5`);
-    salvar(); falar?.(p, sorteia(['Até mais!','Volta depois!','Foi bom conversar!']), 2.5);
+    salvar();
+    // 03/12: segredos — na primeira conversa o morador solta a dica do segredo que ele guarda
+    const dica=n===0?dicaPrimeira(id):null;
+    if(dica&&p.obj){ atual={ p, m, id, passos:[], i:0 };
+      mostrar(m.nome, m.quem, coracoes(1), `${m.nome} chega mais perto antes de você ir:
+
+"${dica}"
+
+🥚 Existem 7 segredos escondidos em Matelândia. Só os moradores sabem onde. Fica amigo (❤❤❤) que um dia eu te conto o lugar certinho… em troca de um favor.`,
+        [['Vou procurar! 🥚', fechar]], matchMedia('(pointer:coarse)').matches?'':'1 fecha · Esc fecha');
+      falar?.(p,'Psiu… guarda segredo!',2.5); return; }
+    falar?.(p, sorteia(['Até mais!','Volta depois!','Foi bom conversar!']), 2.5);
   });
   return true;
 }
@@ -395,6 +407,7 @@ export function abrirCulto(p, falar){
 let avisouHora=0, emFinal=false;
 export function atualizarMoradores(dt, jog){
   atualizarFavor(jog);                                                                                    // chegou no lugar do favor?
+  atualizarSegredos(dt, jog);                                                                             // 7 segredos escondidos
   if(atual){
     const d=$('papo'); const p=atual.p;
     if(!d?.classList.contains('on')) atual=null;                                                        // Esc fechou

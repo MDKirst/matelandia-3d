@@ -49,6 +49,8 @@ export function efeitoCorpo(ef){
   if(ef.treino||ef.whey||ef.creatina||ef.carisma){ c.t=Date.now(); salvar(); hud(); }
   return '';
 }
+// segredos.js: prêmio de força (sem descanso, sem gastar energia)
+export function somarForca(n){ c.forca=Math.min(100,c.forca+n); if(c.forca>=50) conquistar('marombeiro'); c.t=Date.now(); salvar(); hud(); }
 export const descreveCorpo=ef=>[ef.treino?`+força${ativo('whey')?' (dobrada pelo whey)':''}`:'', ef.whey?'treino rende o dobro por 10 min':'', ef.creatina?'golpes 15% mais fortes por 10 min':'', ef.carisma?`+${ef.carisma} carisma`:''].filter(Boolean).join(' · ');
 // barbearia, roupas e o "banho e perfume" também dão carisma (usado pelos PRODUTOS)
 
