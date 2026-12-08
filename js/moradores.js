@@ -304,6 +304,8 @@ function mostrar(titulo, sub, cor, texto, botoes, dica, entrada){
 const coracoes=n=>'❤'.repeat(n)+'♡'.repeat(5-n);
 export const papoAberto=()=>!!$('papo')?.classList.contains('on');
 function fechar(){ atual=null; $('papo')?.classList.remove('on'); }
+// professor.js (08/12): usa a mesma janela de conversa
+export const papoUI={ mostrar:(...a)=>{ atual=null; mostrar(...a); }, fechar:()=>fechar(), aberto:()=>!!$('papo')?.classList.contains('on') };
 
 /* ───────── cenas ───────── */
 const cenaSimples=c=>[{ f:c[0], ops:c.slice(1) }];

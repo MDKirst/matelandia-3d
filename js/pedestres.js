@@ -23,6 +23,7 @@ import { iniciarCaes, atualizarCaes } from './caes.js';
 import { iniciarAnimais, atualizarAnimais } from './animais.js';
 import { iniciarSocorro, chamarSocorro, atualizarSocorro } from './socorro.js';
 import { iniciarEscola, atualizarEscola } from './escola.js';
+import { iniciarProfessor, atualizarProfessor, professorPerto, interagirProfessor } from './professor.js';
 import { iniciarFluxos, atualizarFluxos } from './fluxos.js';
 import { arvores } from './marcos.js';
 import { atualizarEngracadas } from './engracadas.js';
@@ -228,6 +229,7 @@ export async function iniciarPedestres(lugares, px, pz){
   iniciarAnimais(falar).catch(e=>console.warn('gatos/cavalos',e));
   iniciarSocorro(falar, carregarModelo).catch(e=>console.warn('ambulância',e));
   iniciarEscola(falar, carregarModelo).catch(e=>console.warn('escola',e));
+  iniciarProfessor(falar, carregarModelo).catch(e=>console.warn('professor',e));   // Prof. Gilsomar em volta do Colégio Euclides
   iniciarFluxos(falar, carregarModelo).catch(e=>console.warn('fluxos',e));        // missa na Matriz, fila do posto, rotina das casas         // alunos, ônibus e van do Colégio Euclides   // ambulância para atropelado (socorro.js)   // gatos na calçada e cavalos nos terrenos baldios (animais.js)
 }
 
@@ -273,7 +275,8 @@ export function atualizarPedestres(dt, jog, veiculos=[]){
   atualizarAnimais(dt, jog, gente, fatorPessoas(hora));
   atualizarSocorro(dt, jog);
   atualizarFluxos(dt, jog);                                                // missas, posto de saúde e casas (fluxos.js)
-  atualizarEscola(dt, jog);                                                // horários de aula do Colégio Euclides                                               // ambulância para quem foi atropelado
+  atualizarEscola(dt, jog);
+  atualizarProfessor(dt, jog);                                             // Prof. Gilsomar: voltas na quadra do colégio + histórias                                                // horários de aula do Colégio Euclides                                               // ambulância para quem foi atropelado
   const VA=veicAntes; veicAntes=jog.veic?[jog.veic.x,jog.veic.z]:null;
   atualizarMoradores(dt, jog);                                             // conversa aberta + final na Prefeitura
   for(const [k,p] of gente.entries()){
@@ -428,11 +431,13 @@ export function atualizarBaloes(dt){
 
 // pedestre mais perto do jogador que pode interagir (de pé)
 export function pedestrePerto(x,z,r=3.6){
+  const pr=professorPerto(x,z,r); if(pr) return pr;
   let m=null, md=r; for(const p of gente){ if(!p.obj||p.modo==='caido'||p.modo==='levantar') continue; const d=Math.hypot(p.x-x,p.z-z); if(d<md){ md=d; m=p; } } return m;
 }
 // acao: 'conversar' | 'cumprimentar' | 'seguir' | 'assustar'; devolve true se alguém respondeu
 export function interagir(acao, jx, jz){
   const p=pedestrePerto(jx,jz); if(!p) return false;
+  if(p.prof){ interagirProfessor(acao); return true; }
   const parar=(t,gesto)=>{ if(p.modo!=='papo'&&p.modo!=='seguir') p.antes=p.modo==='vitrine'||p.modo==='fugir'||p.modo==='voltar'||p.modo==='entrar'?'andar':p.modo; p.modo='papo'; p.t=p.tMax=t; p.gesto=gesto; };
   const h=horaJogo(), doLugar=p.lugar?FALA_LUGAR[p.lugar.praca?'praca':nomeGrupo(p.lugar)]:(h<5||h>=23?FALA_LUGAR.madrugada:null);
   if(acao==='conversar'&&p.culto&&cultos.has(p.culto)){ parar(6,false); insistirCulto(p); }
