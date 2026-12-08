@@ -7,6 +7,9 @@
 // rua da esquina com barricada (o "ponto" da gangue; o trânsito para e ninguém passa) e de vez em quando a PM dá
 // uma batida: chegam duas viaturas, os PMs descem e há troca de tiro. Se a PM derruba todos, o ponto acaba naquela
 // noite. Nada de droga na tela: o jogo é jogado por alunos, o "ponto" é só a barricada com a turma.
+// 07/12 (pedido do Maicon): o QG virou o barzinho da gangue no bairro — toldo na cor dela, letreiro, sinuca, mesas de
+// plástico e engradados de refri na calçada. À noite a turma se reúne em volta da sinuca (não mais na esquina) e a
+// barricada fecha a rua na frente do bar. Sem bebida alcoólica na tela (público com alunos).
 import * as THREE from 'three';
 import { clone as clonarEsqueleto } from 'three/addons/utils/SkeletonUtils.js';
 import { scene, $ } from './cena.js';
@@ -52,6 +55,7 @@ export async function iniciarGangues(){
     g.moldes=(await Promise.all(g.modelos.map(carregarModelo))).filter(Boolean);
     g.barr=barricada(g); g.proxBatida=batidaEm();
   }
+  somarBloqueio((x,z)=>{ for(const g of GANGUES) for(const [bx,bz,r] of g.qgBloq||[]) if((x-bx)**2+(z-bz)**2<r*r) return true; return false; });   // sinuca e mesas do bar
   somarBloqueio((x,z)=>{ for(const g of GANGUES) if(g.barr?.grupo.visible) for(const b of g.barr.pontos) if((x-b[0])**2+(z-b[1])**2<0.7*0.7) return true; return false; });
   pronto=true;
 }
@@ -67,7 +71,7 @@ function vestir(g,m,i){
     const cabo=new THREE.Mesh(new THREE.BoxGeometry(0.035,0.11,0.05),pr); cabo.position.set(0,-0.04,0); cabo.rotation.x=0.25; arma.add(cabo); }
   arma.scale.setScalar(1.6); arma.visible=false; scene.add(arma); scene.add(band);
   const mixer=new THREE.AnimationMixer(obj), acoes={}; for(const [n,c] of Object.entries(m.anims)) acoes[n]=mixer.clipAction(c);
-  const [x,z]=pontoLivre(g.ponto[0]+Math.cos(i*1.6)*2.2, g.ponto[1]+Math.sin(i*1.6)*2.2);
+  const [x,z]=lugarNaRoda(g,i);
   return { g, obj:corpo, modelo:obj, pe:-m.base*e, x, z, y:0, rumo:0, mixer, acoes, atual:null, cabeca, mao, band, arma, vida:VIDA, caido:0, cd:1+sorte()*2, casa:[x,z] };
 }
 function animar(p,nome,vel=1){ const a=p.acoes[nome]||p.acoes.parado; if(!a) return; a.timeScale=vel; if(a===p.atual) return; if(p.atual) p.atual.fadeOut(0.25); a.reset().fadeIn(0.25).play(); p.atual=a; }
@@ -154,6 +158,7 @@ export function atualizarGangues(dt, jog, bater, aviso){
   for(const g of GANGUES){
     if(!g.qg&&casas.length) marcarQG(g);
     if(g.barr) g.barr.grupo.visible=ehNoite&&!g.presos&&g.membros.length>0;
+    if(g.qgLuz) g.qgLuz.visible=ehNoite;                                // lâmpada do bar acesa à noite
     if(!ehNoite) g.presos=false;
     const dJ=dist(jog.x,jog.z,g.c[0],g.c[1]);
     if(!ehNoite||dJ>PERTO+80){ if(g.membros.length){ sumir(g); if(pergunta?.g===g) fecharPergunta(); } if(!ehNoite){ g.liberado=0; g.queimado=0; } continue; }
@@ -226,23 +231,71 @@ function mover(g,p,i,dt,jog,bater){
 export const estadoGangues=()=>GANGUES.map(g=>({ id:g.id, estado:g.estado, membros:g.membros.length, chefe:g.membros[0]&&[g.membros[0].x|0,g.membros[0].z|0], tA:g.tAbordar, moldes:g.moldes?.length, c:g.c, ponto:g.ponto, pronto }));
 export const _gangues=GANGUES;
 
-/* ───────── QG: casa do bairro com bandeira da gangue (não está à venda) ───────── */
+/* ───────── QG: o barzinho da gangue no bairro (não está à venda) ───────── */
+// distância livre de um ponto até a beira da rua mais próxima (para a calçada do bar não invadir a rua)
+function folgaRua(x,z){
+  const r=ruaMaisProxima(x,z); if(!r) return 30; let md=1e9;
+  for(let i=0;i<r.pts.length-1;i++){ const a=r.pts[i], c=r.pts[i+1], vx=c[0]-a[0], vz=c[1]-a[1];
+    const t=Math.max(0,Math.min(1,((x-a[0])*vx+(z-a[1])*vz)/(vx*vx+vz*vz||1))); md=Math.min(md,Math.hypot(x-a[0]-vx*t,z-a[1]-vz*t)-(r.w||7)/2); }
+  return md;
+}
+const placaBar=g=>{
+  const cv=document.createElement('canvas'); cv.width=512; cv.height=128; const k=cv.getContext('2d'), cor='#'+new THREE.Color(g.cor).getHexString();
+  k.fillStyle='rgba(10,10,14,.9)'; k.fillRect(0,0,512,128); k.strokeStyle=cor; k.lineWidth=10; k.strokeRect(5,5,502,118);
+  k.fillStyle='#fff'; k.textAlign='center'; k.textBaseline='middle'; const tx=`${g.ic} Bar dos ${g.nome}`; let fs=54; do{ k.font=`800 ${fs}px system-ui,sans-serif`; }while(k.measureText(tx).width>470&&--fs>20); k.fillText(tx,256,56);   // nome comprido diminui a letra
+  k.fillStyle=cor; k.font='700 24px system-ui,sans-serif'; k.fillText(`QG · ${g.bairro} · sinuca e refri`,256,104);
+  const t=new THREE.CanvasTexture(cv); t.colorSpace=THREE.SRGBColorSpace;
+  const s=new THREE.Sprite(new THREE.SpriteMaterial({map:t})); s.scale.set(4,1,1); return s;
+};
 function marcarQG(g){
   let m=null, md=150;
   for(const c of casas){ if(c.dono||c.qg) continue; const d=dist(c.cx,c.cz,g.ponto[0],g.ponto[1]); if(d>12&&d<md){ md=d; m=c; } }
   if(!m){ g.qg=true; return; }
-  m.qg=`QG dos ${g.nome}`; g.qg=m; const porta=m.porta??=acharPorta(m)||[m.cx,m.cz];
-  const grupo=new THREE.Group(); grupo.position.set(porta[0],0,porta[1]);
-  const mastro=new THREE.Mesh(new THREE.CylinderGeometry(0.05,0.06,5.5,8),new THREE.MeshLambertMaterial({color:0x444444})); mastro.position.y=2.75; grupo.add(mastro);
-  const pano=new THREE.Mesh(new THREE.PlaneGeometry(1.6,1),new THREE.MeshLambertMaterial({color:g.cor,side:THREE.DoubleSide})); pano.position.set(0.82,4.9,0); grupo.add(pano);
-  // placa com o nome por cima da porta
-  const cv=document.createElement('canvas'); cv.width=256; cv.height=64; const k=cv.getContext('2d');
-  k.fillStyle='rgba(10,10,14,.85)'; k.fillRect(0,0,256,64); k.strokeStyle='#'+new THREE.Color(g.cor).getHexString(); k.lineWidth=6; k.strokeRect(3,3,250,58);
-  k.fillStyle='#fff'; k.font='800 30px system-ui,sans-serif'; k.textAlign='center'; k.textBaseline='middle'; k.fillText(`${g.ic} QG ${g.nome}`,128,34);
-  const t=new THREE.CanvasTexture(cv); t.colorSpace=THREE.SRGBColorSpace;
-  const placa=new THREE.Sprite(new THREE.SpriteMaterial({map:t})); placa.scale.set(3,0.75,1); placa.position.y=3.2; grupo.add(placa);
+  m.qg=`Bar dos ${g.nome} (QG da gangue)`; g.qg=m; const porta=m.porta??=acharPorta(m)||[m.cx,m.cz];
+  // frente do bar: da casa para a porta (o eixo z local aponta para a rua)
+  let ox=porta[0]-m.cx, oz=porta[1]-m.cz; const L=Math.hypot(ox,oz)||1; ox/=L; oz/=L; const lx=oz, lz=-ox;
+  const fundo=Math.max(1.4,Math.min(3,folgaRua(porta[0],porta[1])-1.2));   // até onde a calçada do bar vai
+  const grupo=new THREE.Group(); grupo.position.set(porta[0],0,porta[1]); grupo.rotation.y=Math.atan2(ox,oz);
+  const mat=c=>new THREE.MeshLambertMaterial({color:c}), cx=(o,w,h,d,x,y,z,ry=0)=>{ const b=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),o); b.position.set(x,y,z); b.rotation.y=ry; grupo.add(b); return b; };
+  // toldo listrado na cor da gangue + letreiro
+  const cor=mat(g.cor), branco=mat(0xf1f5f9);
+  for(let i=0;i<7;i++){ const b=cx(i%2?branco:cor,0.72,0.05,2.2,-2.52+i*0.72+0.36,2.75,0.9); b.rotation.x=0.22; }
+  for(let i=0;i<7;i++) cx(i%2?branco:cor,0.72,0.3,0.04,-2.52+i*0.72+0.36,2.37,2.0);      // franja na frente do toldo
+  const pl=placaBar(g); pl.position.set(0,3.55,-0.2); grupo.add(pl);
+  // lâmpada (acende à noite)
+  const luz=new THREE.Mesh(new THREE.SphereGeometry(0.11,10,8),new THREE.MeshBasicMaterial({color:0xffd58a})); luz.position.set(0,2.4,1.2); grupo.add(luz); g.qgLuz=luz;
+  // bandeira no mastro, ao lado
+  const mastro=new THREE.Mesh(new THREE.CylinderGeometry(0.05,0.06,5.5,8),mat(0x444444)); mastro.position.set(-3.3,2.75,0.2); grupo.add(mastro);
+  const pano=new THREE.Mesh(new THREE.PlaneGeometry(1.6,1),new THREE.MeshLambertMaterial({color:g.cor,side:THREE.DoubleSide})); pano.position.set(-2.48,4.9,0.2); pano.rotation.y=Math.PI/2; grupo.add(pano);
+  // sinuca no meio da calçada: a turma fica em volta dela
+  const madeira=mat(0x5b3a1e), feltro=mat(0x166534);
+  cx(madeira,2.3,0.16,1.3,0,0.78,fundo); cx(feltro,2.0,0.04,1.0,0,0.88,fundo);
+  for(const [a,b] of [[-1,-1],[1,-1],[-1,1],[1,1]]) cx(madeira,0.14,0.72,0.14,a*0.98,0.36,fundo+b*0.5);
+  cx(mat(0xd6b98c),0.04,0.04,1.5,0.6,0.92,fundo+0.2,0.5);                    // taco em cima da mesa
+  const bolas=[0xfacc15,0xdc2626,0x2563eb,0x111111,0xffffff,0xf97316];
+  bolas.forEach((c,i)=>{ const b=new THREE.Mesh(new THREE.SphereGeometry(0.05,8,6),new THREE.MeshLambertMaterial({color:c})); b.position.set(-0.6+i*0.24+(i%2)*0.05,0.95,fundo-0.25+(i%3)*0.22); grupo.add(b); });
+  // mesas e cadeiras de plástico dos dois lados
+  const plast=mat(0xf8fafc), bloq=[];
+  for(const sx of [-1,1]){ const x=sx*3.5, z=Math.min(fundo,2.2);
+    const tampo=new THREE.Mesh(new THREE.CylinderGeometry(0.48,0.48,0.04,16),plast); tampo.position.set(x,0.72,z); grupo.add(tampo);
+    cx(plast,0.08,0.7,0.08,x,0.35,z);
+    for(let a=0;a<4;a++){ const an=a*Math.PI/2+0.4, ax=x+Math.cos(an)*0.8, az=z+Math.sin(an)*0.8;
+      cx(plast,0.42,0.05,0.42,ax,0.42,az,-an); cx(plast,0.42,0.45,0.05,ax+Math.cos(an)*0.2,0.66,az+Math.sin(an)*0.2,Math.PI/2-an); }
+    const lata=[0xdc2626,0x16a34a,0xf97316]; for(let k=0;k<2;k++){ const c=new THREE.Mesh(new THREE.CylinderGeometry(0.035,0.035,0.12,8),mat(lata[(k+(sx>0))%3])); c.position.set(x-0.15+k*0.3,0.8,z); grupo.add(c); }
+    bloq.push([x,z,1.05]); }
+  // engradados de refri encostados na parede
+  const eng=[mat(0xdc2626),mat(0x15803d),mat(0xca8a04)];
+  for(let i=0;i<5;i++) cx(eng[i%3],0.5,0.28,0.36,i<3?2.3:2.85,0.14+(i<3?i:i-3)*0.29,0.35);   // pilha de 3 e pilha de 2
   scene.add(grupo); g.qgObj=grupo;
+  // posições no mundo: sinuca e mesas viram obstáculo; o "ponto" da turma vai para a frente do bar
+  const mundo=(x,z)=>[porta[0]+lx*x+ox*z, porta[1]+lz*x+oz*z];
+  g.qgBloq=[[...mundo(0,fundo),1.0],[...mundo(-0.7,fundo),0.8],[...mundo(0.7,fundo),0.8],...bloq.map(([x,z,r])=>[...mundo(x,z),r])];
+  g.ponto=mundo(0,fundo);
+  if(g.barr) scene.remove(g.barr.grupo); g.barr=barricada(g);              // barricada fecha a rua na frente do bar
+  g.membros.forEach((p,i)=>{ p.casa=lugarNaRoda(g,i); });
 }
+// lugar de cada membro em volta da sinuca (sem cair dentro de mesa/parede)
+function lugarNaRoda(g,i){ return pontoLivre(g.ponto[0]+Math.cos(i*1.6)*2.2, g.ponto[1]+Math.sin(i*1.6)*2.2); }
 
 /* ───────── barricada: fecha a rua da esquina (pneus e tambores de lado a lado) ───────── */
 function barricada(g){

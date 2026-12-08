@@ -124,6 +124,7 @@ const MAT={ parede:lamb(0xf1ece2), base:lamb(0x6b6f73), vidro:new THREE.MeshLamb
   caco:new THREE.MeshLambertMaterial({color:0xd6ecf7,transparent:true,opacity:0.8}) };
 // vidro quebrado pelos vândalos: rachaduras saindo do ponto da pedrada e um buraco no meio (desenhado em canvas, 1 textura só)
 let vidroQ=null;
+let alarmeM=null; const matAlarme=()=>alarmeM ??= new THREE.MeshLambertMaterial({ color:0xdc2626, emissive:0x7f1d1d });
 function matVidroQuebrado(){ return vidroQ ??= new THREE.MeshLambertMaterial({ map:texCache('vidroQuebrado',()=>{
   const [cv,k]=telaTex(256,256); k.fillStyle='rgba(156,200,224,0.45)'; k.fillRect(0,0,256,256);
   const cx=110+Math.random()*30, cy=120+Math.random()*30;
@@ -313,6 +314,10 @@ function montarPredio(l){
     for(let c=0;c<10;c++) cacos.push([porta[0]+Math.random()*(porta[1]-porta[0]), Z0-0.3-Math.random()*1.4]); }
   if(cacos.length){ const im=new THREE.InstancedMesh(new THREE.BoxGeometry(0.12,0.01,0.08),MAT.caco,cacos.length), M=new THREE.Matrix4(), q=new THREE.Quaternion(), e=new THREE.Euler();
     cacos.forEach(([x,z],i)=>{ q.setFromEuler(e.set(0,Math.random()*Math.PI,0)); im.setMatrixAt(i,M.compose(new THREE.Vector3(x,0.03,z),q,new THREE.Vector3(0.6+Math.random(),1,0.6+Math.random()))); }); g.add(im); }
+  if(dn?.prot?.grade) for(const [a,b] of [[X0,porta[0]],[porta[1],X1]]){ if(b-a<0.3) continue;   // 🛡️ grade de aço na frente da vitrine
+    for(let x=a+0.1;x<b-0.05;x+=0.22) cx3(g,MAT.metal,x-0.025,x+0.025,0.6,2.9,Z0-0.12,Z0-0.07);
+    for(const y of [0.62,1.75,2.85]) cx3(g,MAT.metal,a,b,y-0.03,y+0.03,Z0-0.13,Z0-0.06); }
+  if(dn?.prot?.alarme) cx3(g,matAlarme(),porta[1]+0.2,porta[1]+0.6,2.95,3.35,Z0-0.12,Z0);       // 🚨 caixinha vermelha do alarme
   cx3(g,MAT.parede,porta[0],porta[1],T.oficina?3.4:2.6,H,Z0,Z0+0.2);                         // verga da porta
   if(T.oficina) for(let y=3.4;y<H;y+=0.12) cx3(g,MAT.metal,porta[0],porta[1],y,y+0.06,Z0-0.05,Z0);   // portão de enrolar aberto
   cx3(g,MAT.laje,X0-0.2,X1+0.2,H,H+0.3,Z0-0.2,Z1+0.2);                                        // laje
@@ -498,21 +503,43 @@ export const nVidros=l=>{ const p=TIPOS[l.negocio]?.oficina?[2,10]:PORTA; let n=
 function fatorDano(l){ const d=vand.lotes[l.id]; if(!d||!alvo(l)) return 1; return Math.max(RENDA_MIN,1-PERDA_VIDRO*(d.vidros?.length||0)-(d.porta?PERDA_PORTA:0)); }
 export const quebrado=l=>{ const d=vand.lotes[l.id]; return !!d&&alvo(l)&&((d.vidros?.length||0)>0||!!d.porta); };
 function custoConserto(l){ const d=danoDe(l.id), P=TIPOS[l.negocio].preco; return Math.round((d.vidros.length*CUSTO_VIDRO*P+(d.porta?CUSTO_PORTA*P:0))/10)*10; }
+// 🛡️ saída contra os vândalos (pedido do Maicon, 07/12): proteções compradas uma vez por comércio (somem se fechar/demolir)
+//   🚨 alarme: com o jogo aberto dispara e dá ESPANTO_S para você chegar (até ESPANTO_M) e espantar — nada é levado.
+//              Se ninguém chega (ou o jogo está fechado), eles fogem com metade do que levariam.
+//   🛡️ grade de aço: GRADE_SEGURA das tentativas não passam; quando passam, quebram no máximo 1 vidro e não arrancam a porta.
+const PROT={ alarme:{ ic:'🚨', nome:'Alarme', frac:0.10, desc:'dispara e você tem 60 s para chegar e espantar; sem você, levam só metade' },
+             grade:{ ic:'🛡️', nome:'Grade de aço', frac:0.15, desc:'segura 60% dos ataques; no resto, quebram 1 vidro no máximo' },
+//   🏢 empresa de segurança: contrato por semana (relógio de verdade), vigia na porta barra EMPRESA_SEGURA dos ataques. Vence e precisa renovar.
+             empresa:{ ic:'🏢', nome:'Empresa de segurança', frac:0.30, contrato:true, desc:'vigia 24 h por 7 dias: barra 90% dos ataques (soma com alarme e grade)' } };
+const ESPANTO_S=60, ESPANTO_M=25, GRADE_SEGURA=0.6, EMPRESA_SEGURA=0.9, SEMANA=7*24*3.6e6;
+const temProt=(l,k)=>{ const v=vand.lotes[l.id]?.prot?.[k]; return PROT[k].contrato?v>Date.now():!!v; };
+const custoProt=(l,k)=>Math.round(TIPOS[l.negocio].preco*PROT[k].frac/10)*10;
+function comprarProt(l,k){
+  const v=custoProt(l,k); if(salvo.saldo<v){ avisar(`Saldo insuficiente (${fmt(v)})`); return false; }
+  const d=vand.lotes[l.id] ??= { vidros:[], porta:false }; d.prot ??= {};
+  if(PROT[k].contrato){ d.prot[k]=Math.max(Date.now(),d.prot[k]||0)+SEMANA; d.avisouVenc=false; ganhar(-v); salvarVand();
+    avisar(`${PROT[k].ic} Empresa de segurança vigiando ${nomeNeg(l)} até ${fmtData(d.prot[k])} (−${fmt(v)})`); return true; }
+  d.prot[k]=true; ganhar(-v); salvarVand(); abrirNaTela(l);
+  avisar(`${PROT[k].ic} ${PROT[k].nome} instalado em ${nomeNeg(l)} (−${fmt(v)})`); return true;
+}
+const fmtData=t=>new Date(t).toLocaleString('pt-BR',{ day:'2-digit', month:'2-digit', hour:'2-digit', minute:'2-digit' });
 const fmtHora=t=>new Date(t).toLocaleString('pt-BR',{ weekday:'short', hour:'2-digit', minute:'2-digit' });
 
 // um ataque num lote: quebra, rouba, guarda o resumo. Devolve o resumo (para avisar).
 function atacar(l, quando){
-  const d=vand.lotes[l.id] ??= { vidros:[], porta:false }; d.vidros ??= [];
-  const cx=caixa(l), roubo=Math.floor(cx*(0.4+Math.random()*0.3)/10)*10;
+  const d=vand.lotes[l.id] ??= { vidros:[], porta:false }; d.vidros ??= []; const pr=d.prot||{};
+  if(pr.empresa>quando&&Math.random()<EMPRESA_SEGURA){ const r={ t:quando, nome:nomeNeg(l), segurou:true, por:'empresa' }; d.ult=r; salvarVand(); return r; }
+  if(pr.grade&&Math.random()<GRADE_SEGURA){ const r={ t:quando, nome:nomeNeg(l), segurou:true, por:'grade' }; d.ult=r; salvarVand(); return r; }
+  const cx=caixa(l), roubo=Math.floor(cx*(0.4+Math.random()*0.3)*(pr.alarme?0.5:1)/10)*10;
   const livres=[...Array(nVidros(l)).keys()].filter(i=>!d.vidros.includes(i)).sort(()=>Math.random()-0.5);
-  const novos=livres.slice(0,1+Math.floor(Math.random()*3)), porta=!d.porta&&Math.random()<0.3;
+  const novos=livres.slice(0,pr.grade?1:1+Math.floor(Math.random()*3)), porta=!pr.grade&&!d.porta&&Math.random()<0.3;
   d.vidros.push(...novos); if(porta) d.porta=true;
   fixarCaixa(l, cx-roubo);                                               // com a renda já reduzida pelo estrago
   const r={ t:quando, nome:nomeNeg(l), vidros:novos.length, porta, roubo }; d.ult=r; salvarVand();
   if(abertos.has(l.id)) abrirNaTela(l);                                  // mostra o vidro quebrado
   return r;
 }
-const textoAtaque=r=>`🧱 Vândalos atacaram ${r.nome}: `+[r.vidros?`${r.vidros} ${r.vidros>1?'vidros quebrados':'vidro quebrado'}`:'',r.porta?'porta arrancada':'',r.roubo?`levaram ${fmt(r.roubo)} do caixa`:'caixa vazio, não levaram nada'].filter(Boolean).join(', ');
+const textoAtaque=r=>r.segurou?(r.por==='empresa'?`🏢 Vândalos tentaram atacar ${r.nome}, mas o vigia da empresa de segurança espantou: nada quebrado, nada levado`:`🛡️ Vândalos tentaram atacar ${r.nome}, mas a grade de aço segurou: nada quebrado, nada levado`):`🧱 Vândalos atacaram ${r.nome}: `+[r.vidros?`${r.vidros} ${r.vidros>1?'vidros quebrados':'vidro quebrado'}`:'',r.porta?'porta arrancada':'',r.roubo?`levaram ${fmt(r.roubo)} do caixa`:'caixa vazio, não levaram nada'].filter(Boolean).join(', ');
 
 // notificação do sistema (PC e Android). Android só mostra pelo service worker; iPhone (Chrome/Safari fora da tela inicial) não tem.
 let swNotif=null;
@@ -537,22 +564,42 @@ function vigiarVandalos(){
   const agora=Date.now(), feitos=[]; let algum=false;
   for(const l of lotes){ if(!alvo(l)) continue; algum=true;
     const d=vand.lotes[l.id] ??= { vidros:[], porta:false };
+    if(d.prot?.empresa&&agora>d.prot.empresa&&!d.avisouVenc){ d.avisouVenc=true; salvarVand();
+      const txt=`🏢 O contrato da empresa de segurança de ${nomeNeg(l)} venceu. Renove no painel (V)`; avisoLongo(txt); noSino('🏢',txt.slice(3),d.prot.empresa); }
     if(!d.prox){ d.prox=agora+sorteioH(PRIMEIRO_MIN,PRIMEIRO_MAX); salvarVand(); continue; }
+    if(d.alerta){                                                        // 🚨 alarme tocando: ainda dá tempo?
+      if(agora<d.alerta) continue;
+      d.alerta=0; feitos.push(atacar(l,agora)); d.prox=agora+sorteioH(ATAQUE_MIN,ATAQUE_MAX); salvarVand(); continue; }
+    if(d.prot?.alarme&&agora>=d.prox&&agora-d.prox<60e3&&!primeiraVolta){   // chegaram agora, com o jogo aberto: o alarme dispara
+      d.alerta=agora+ESPANTO_S*1e3; salvarVand();
+      const txt=`🚨 Alarme disparou em ${nomeNeg(l)}! Vândalos na porta: chegue lá em ${ESPANTO_S} s para espantar (L leva até o terreno)`;
+      avisoLongo(txt); noSino('🚨',txt.slice(3),agora); notificar('🚨 Alarme em '+nomeNeg(l),`Vândalos na porta! Você tem ${ESPANTO_S} s para chegar e espantar.`); continue; }
     for(let i=0;i<3&&agora>=d.prox;i++){ feitos.push(atacar(l,d.prox)); d.prox+=sorteioH(ATAQUE_MIN,ATAQUE_MAX); }   // fora do jogo: no máximo 3 por vez
     if(agora>=d.prox) d.prox=agora+sorteioH(ATAQUE_MIN,ATAQUE_MAX);
     salvarVand(); }
   for(const id of Object.keys(vand.lotes)){ const l=lotes.find(q=>q.id===id); if(l&&!l.negocio){ delete vand.lotes[id]; salvarVand(); } }   // fechou/demoliu: some o estrago
   if(!feitos.length){ if(algum) primeiraVolta=false; return; }
-  const roubo=feitos.reduce((s,r)=>s+r.roubo,0);
-  for(const r of feitos) noSino('🧱',textoAtaque(r).replace(/^🧱 /,'')+'. Conserte no painel (V).',r.t);   // cada ataque fica no sininho, com a hora em que aconteceu
+  const roubo=feitos.reduce((s,r)=>s+(r.roubo||0),0);
+  for(const r of feitos) noSino(r.segurou?(r.por==='empresa'?'🏢':'🛡️'):'🧱',textoAtaque(r).replace(/^\S+ /,'')+(r.segurou?'.':'. Conserte no painel (V).'),r.t);   // cada ataque fica no sininho, com a hora em que aconteceu
   if(primeiraVolta&&feitos.some(r=>agora-r.t>60e3)){                     // aconteceu com o jogo fechado: resumo
     const txt=`🧱 Enquanto você estava fora, vândalos atacaram ${feitos.length===1?feitos[0].nome:feitos.length+' vezes seus comércios'} e levaram ${fmt(roubo)}. Vá até lá e conserte (V)`;
     avisoLongo(txt); notificar('🧱 Vândalos nos seus comércios',txt.slice(3));
-  } else for(const r of feitos){ avisoLongo(textoAtaque(r)+'. Conserte no painel (V)'); notificar('🧱 Vândalos em '+r.nome,textoAtaque(r).replace(/^🧱 Vândalos atacaram [^:]+: /,'')); }
+  } else for(const r of feitos){ if(r.segurou){ avisoLongo(textoAtaque(r)); notificar((r.por==='empresa'?'🏢 ':'🛡️ ')+r.nome,r.por==='empresa'?'O vigia espantou os vândalos.':'A grade de aço segurou os vândalos.'); continue; }
+    avisoLongo(textoAtaque(r)+'. Conserte no painel (V)'); notificar('🧱 Vândalos em '+r.nome,textoAtaque(r).replace(/^🧱 Vândalos atacaram [^:]+: /,'')); }
   primeiraVolta=false;
 }
 // o aviso normal some em 2,5 s: este repete para dar tempo de ler
 function avisoLongo(t){ avisar(t); setTimeout(()=>avisar(t),2400); setTimeout(()=>avisar(t),4800); }
+// chamado a cada quadro (atualizarNegocios): dono chegou perto do comércio com o alarme tocando → vândalos fogem
+function vigiarAlarmes(px,pz){
+  const agora=Date.now();
+  for(const id in vand.lotes){ const d=vand.lotes[id]; if(!d.alerta||agora>=d.alerta) continue;
+    const l=lotes.find(q=>q.id===id); if(!l||!alvo(l)) continue;
+    if(Math.hypot(l.cx-px,l.cz-pz)>ESPANTO_M) continue;
+    d.alerta=0; d.prox=agora+sorteioH(ATAQUE_MIN,ATAQUE_MAX); d.ult={ t:agora, nome:nomeNeg(l), espantou:true }; d.espantos=(d.espantos||0)+1; salvarVand();
+    avisoLongo(`💪 Você chegou a tempo e os vândalos fugiram de ${nomeNeg(l)}! Nada quebrado, nada levado`);
+    noSino('💪',`Você espantou os vândalos de ${nomeNeg(l)}.`,agora); }
+}
 function consertar(l){
   const v=custoConserto(l); if(salvo.saldo<v){ avisar(`Saldo insuficiente para o conserto (${fmt(v)})`); return false; }
   const cx=caixa(l), d=danoDe(l.id); ganhar(-v); d.vidros=[]; d.porta=false; vand.lotes[l.id]=d; salvarVand();
@@ -649,10 +696,16 @@ function abrirPainel(l){
   if(!T.residencial){                                                     // vândalos: estrago, último ataque, conserto e avisos
     const d=danoDe(l.id), info=$('negInfo');
     if(quebrado(l)) info.textContent+=` ⚠️ Quebrado: ${[d.vidros.length?`${d.vidros.length} de ${nVidros(l)} vidros`:'',d.porta?'porta':''].filter(Boolean).join(' e ')} — rendendo só ${Math.round(fatorDano(l)*100)}% (${fmt(Math.round(rendaHora(l)))}/h em vez de ${fmt(Math.round(T.hora*bonusEscola(l)))}/h).`;
-    if(d.ult) info.textContent+=` Último ataque de vândalos: ${fmtHora(d.ult.t)}, levaram ${fmt(d.ult.roubo)}.`;
+    if(d.ult) info.textContent+=d.ult.espantou?` Último ataque: ${fmtHora(d.ult.t)}, você espantou os vândalos.`:d.ult.segurou?` Último ataque: ${fmtHora(d.ult.t)}, ${d.ult.por==='empresa'?'o vigia da empresa espantou':'a grade segurou'}.`:` Último ataque de vândalos: ${fmtHora(d.ult.t)}, levaram ${fmt(d.ult.roubo)}.`;
+    if(d.alerta>Date.now()) info.textContent+=` 🚨 ALARME TOCANDO: saia do painel e fique perto da loja!`;
+    const tem=Object.keys(PROT).filter(k=>temProt(l,k));
+    info.textContent+=tem.length?` Segurança: ${tem.map(k=>PROT[k].ic+' '+PROT[k].nome+(PROT[k].contrato?` (até ${fmtData(d.prot[k])})`:'')).join(', ')}.`:' Sem segurança: dica, recolha o caixa sempre (eles levam parte do que está nele).';
     if(quebrado(l)){ const v=custoConserto(l), con=document.createElement('button');
       con.textContent=`🔧 Trocar ${[d.vidros.length?`${d.vidros.length} ${d.vidros.length>1?'vidros':'vidro'}`:'',d.porta?'a porta':''].filter(Boolean).join(' e ')} — ${fmt(v)}`;
       con.disabled=salvo.saldo<v; con.title=con.disabled?'Saldo insuficiente':''; con.onclick=()=>{ if(consertar(l)) fecharUI(); }; a.append(con); }
+    for(const k of Object.keys(PROT)){ const c=PROT[k].contrato; if(temProt(l,k)&&!c) continue; const v=custoProt(l,k), b=document.createElement('button');
+      b.textContent=c?`${PROT[k].ic} ${temProt(l,k)?'Renovar segurança (+7 dias)':d.prot?.empresa?'Recontratar segurança (7 dias)':'Contratar empresa de segurança (7 dias)'} — ${fmt(v)}`:`${PROT[k].ic} ${PROT[k].nome} — ${fmt(v)}`; b.title=PROT[k].desc+(salvo.saldo<v?' (saldo insuficiente)':''); b.disabled=salvo.saldo<v;
+      b.onclick=()=>{ if(comprarProt(l,k)) fecharUI(); }; a.append(b); }
     if('Notification' in window&&Notification.permission==='default'){ const nb=document.createElement('button'); nb.className='sec'; nb.textContent='🔔 Me avisar quando atacarem';
       nb.onclick=()=>{ fecharUI(); pedirNotificacao(); }; a.append(nb); } }
   a.append(rec,ren,fec); $('negocio').classList.add('on');
@@ -689,6 +742,7 @@ ganchos.icone=l=>l.negocio&&TIPOS[l.negocio]?TIPOS[l.negocio].ic:null;   // mini
 ganchos.dica=l=>{
   if(!l.negocio) return '';
   const T=TIPOS[l.negocio];
+  if(meu(l)&&vand.lotes[l.id]?.alerta>Date.now()) return `🚨 Alarme em ${nomeNeg(l)}: chegue perto para espantar!`;
   if(meu(l)&&quebrado(l)) return `🧱 ${nomeNeg(l)} quebrado · V consertar`;
   if(meu(l)){ if(T.casa&&!T.hora) return `${T.ic} Sua casa · V descansar`; const c=caixa(l); return `${T.ic} ${nomeNeg(l)} · V ${T.residencial?'aluguel':'caixa'} ${fmt(c)}`; }
   return `${T.ic} ${nomeNeg(l)} · aberto`;
@@ -708,6 +762,7 @@ export async function iniciarNegocios(){
 }
 export function atualizarNegocios(dt, px, pz){
   const h=horaJogo(); let dentro=null;
+  vigiarAlarmes(px,pz);
   for(const n of abertos.values()){
     const l=n.l, d=Math.hypot(l.cx-px,l.cz-pz);
     if(d>160){ for(const b of n.clientes) n.g.remove(b.obj); n.clientes.length=0; continue; }   // longe: sem clientes
@@ -785,4 +840,4 @@ export function abrirBalcao(n, aplicar){
 $('balcaoFechar')?.addEventListener('click',()=>$('balcao').classList.remove('on'));
 $('balcao')?.addEventListener('click',e=>{ if(e.target.id==='balcao') $('balcao').classList.remove('on'); });
 // teste (console/tools/teste): monta um negócio no lote sem passar pelo banco
-export const _teste={ abrirNaTela, fecharNaTela, vand, salvarVand, atacar, vigiarVandalos, consertar, caixa, fatorDano, custoConserto, abrirPainel };
+export const _teste={ abrirNaTela, fecharNaTela, vand, salvarVand, atacar, vigiarVandalos, consertar, caixa, fatorDano, custoConserto, abrirPainel, comprarProt, custoProt, vigiarAlarmes, PROT, ligarVigia:()=>{ negociosLidos=true; primeiraVolta=false; } };
