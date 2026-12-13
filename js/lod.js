@@ -62,10 +62,15 @@ function varrer(){
   lista=nova;
 }
 
+// 13/12 (auditoria): quem tem esqueleto vem com frustumCulled=false (a caixa do modelo animado não é confiável),
+// então era desenhado mesmo atrás da câmera. Aqui cada um é testado com uma esfera de 3,5 m em volta da malha
+// (o teste de visão já sobe junto com o relevo, relevo.js): fora da tela não desenha, como longe.
+const FR=new THREE.Frustum(), PV=new THREE.Matrix4(), ESF=new THREE.Sphere(new THREE.Vector3(),3.5);
 export function atualizarLOD(){
   if(DESLIGADO) return;
   const agora=performance.now();
   if(agora>proxVarrer){ proxVarrer=agora+1000; varrer(); }
+  camera.updateMatrixWorld(); PV.multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse); FR.setFromProjectionMatrix(PV);
   const cx=camera.position.x, cz=camera.position.z;
   for(const m of lista){
     const L=m.userData.lod;
@@ -73,14 +78,16 @@ export function atualizarLOD(){
     V.setFromMatrixPosition(m.matrixWorld);
     const d=Math.hypot(V.x-cx,V.z-cz);
     const nivel=d<PERTO?0:(d<LONGE||L.semSumir)?1:2;
-    if(nivel===L.nivel) continue;
-    if(L.nivel===2&&L.oculto){ m.visible=true; L.oculto=false; }
-    if(nivel===0){ m.geometry=L.original; L.nivel=0; continue; }
-    if(nivel===2){ if(m.visible){ m.visible=false; L.oculto=true; } L.nivel=2; continue; }
-    const lod=lods.get(L.original);
-    if(lod===undefined){ prepararLOD(L.original); continue; }
-    if(!lod) continue;                                    // ainda calculando
-    L.meio=lod.meio; m.geometry=lod.meio; L.nivel=1;
+    if(nivel!==L.nivel){
+      if(nivel===0){ m.geometry=L.original; L.nivel=0; }
+      else if(nivel===2) L.nivel=2;
+      else { const lod=lods.get(L.original);
+        if(lod===undefined) prepararLOD(L.original);
+        else if(lod){ L.meio=lod.meio; m.geometry=lod.meio; L.nivel=1; } }      // ainda calculando: tenta no próximo quadro
+    }
+    const esconder=L.nivel===2||!FR.intersectsSphere(ESF.set(ESF.center.copy(V),3.5));
+    if(esconder){ if(m.visible){ m.visible=false; L.oculto=true; } }
+    else if(L.oculto){ m.visible=true; L.oculto=false; }                      // só devolve o que nós escondemos
   }
 }
 
