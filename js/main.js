@@ -132,7 +132,7 @@ function bateNoCavalo(c,x,z,h){
     if(Math.abs(dx*fx+dz*fz)<c.comp/2+0.9&&Math.abs(dx*ex+dz*ez)<c.larg/2+0.5&&Math.hypot(bx-x,bz-z)<Math.hypot(bx-p.x,bz-p.z)) return true; }
   return false;
 }
-let lugaresCache=[], gesto=0, danca=null, estadoAPe='parado', camRua=[9,0.42];
+let distCam=null, lugaresCache=[], gesto=0, danca=null, estadoAPe='parado', camRua=[9,0.42];
 const TOQUE=matchMedia('(pointer:coarse)').matches;
 // celular: os botões do painel sem as teclas do teclado ("Foto (P)" → "Foto")
 if(TOQUE) for(const b of document.querySelectorAll('#btns button')) b.textContent=b.textContent.replace(/\s*\([^)]*\)\s*$/,'');
@@ -452,7 +452,7 @@ function quadro(){
       carros:[...carros.filter(c=>c.r&&c.obj.visible).map(c=>[d2(c.obj.position.x,c.obj.position.z),c.v||0]), ...frota.filter(c=>c!==D3&&Math.abs(c.v||0)>0.5).map(c=>[d2(c.obj.position.x,c.obj.position.z),c.v])],
       pessoas:posicoesPedestres().map(([x,z])=>d2(x,z)), noite:quantoNoite() }); }
 
-  if(home.aberta){ orbita+=dt*0.04;                                    // sobrevoo lento da cidade atrás da tela inicial
+  if(home.aberta){ orbita+=dt*0.04; distCam=null;                                    // sobrevoo lento da cidade atrás da tela inicial
     const ah=altura(p.x,p.z); alvo.set(p.x,ah,p.z); camera.position.set(p.x+Math.sin(orbita)*170, ah+85, p.z+Math.cos(orbita)*170); camera.lookAt(alvo); }
   else { const {yaw,pitch,dist}=cam;
     alvo.set(p.x,(veic.dirigindo?1.8:1.45)+altura(p.x,p.z)+alturaNivel(nivel,p.x,p.z),p.z);
@@ -461,13 +461,16 @@ function quadro(){
     { const c=camera.position, ox=alvo.x, oy=alvo.y, oz=alvo.z;       // câmera não entra em prédio/muro/casa (como no GTA): chega mais perto do jogador
       // 23/11: passo de 0,2 m (antes 5% da distância, ~0,45 m, pulava muro fino) e sem distância mínima de 1,6 m
       // (com a parede colada nas costas a câmera ficava do outro lado e via através dela). Dentro de casa: as paredes da casa.
+      // 13/12 (auditoria): a distância usada é suavizada. Parede na frente: entra na hora (nunca vê através);
+      // caminho livre de novo: volta aos poucos (antes pulava de volta no quadro seguinte, a cada poste ou quina).
       aterro.cima=nivel.alto;                                           // embaixo da BR: o aterro segura a câmera; em cima: não
       const L=Math.hypot(c.x-ox,c.y-oy,c.z-oz)||1, parede=casa.dentro?bloqueioCasa:bloqueado, ex=(c.z-oz)/L*0.22, ez=-(c.x-ox)/L*0.22;
+      let livre=L, colada=0;
       for(let s=0.2;s<=L+0.21;s+=0.2){ const t=Math.min(1,s/L), x=ox+(c.x-ox)*t, y=oy+(c.y-oy)*t, z=oz+(c.z-oz)*t;
         if((casa.dentro||y-altura(x,z)<14)&&(parede(x,z)||parede(x+ex,z+ez)||parede(x-ex,z-ez))){   // a lente tem largura: confere os lados também
-          const u=Math.max(0.3,s-0.35)/L; c.set(ox+(c.x-ox)*u, oy+(c.y-oy)*u, oz+(c.z-oz)*u);
-          if(!casa.dentro&&s<2) c.y+=(2-s)*0.2;                             // colada na parede: sobe um pouco e olha por cima da cabeça
-          break; } }
+          livre=Math.max(0.3,s-0.35); if(!casa.dentro&&s<2) colada=(2-s)*0.2; break; } }   // colada na parede: sobe um pouco e olha por cima da cabeça
+      distCam=distCam===null||livre<distCam?livre:distCam+(livre-distCam)*(1-Math.exp(-5*dt));
+      const u=Math.min(1,distCam/L); c.set(ox+(c.x-ox)*u, oy+(c.y-oy)*u+colada, oz+(c.z-oz)*u);
       aterro.cima=false; }
     { const c=camera.position;                                          // câmera não entra no poste (tampava a tela toda)
       for(let k=0;k<8;k++){ const bate=postes.some(q=>Math.abs(q[0]-c.x)<0.8&&Math.abs(q[1]-c.z)<0.8&&Math.hypot(q[0]-c.x,q[1]-c.z)<0.8);
