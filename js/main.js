@@ -28,6 +28,7 @@ import { iniciarPolicia, atualizarPolicia, crime, posicoesPolicia } from './poli
 import { somBatida, somExplosao, somPancada, somSirene, somMundo, somTiro, buzinar, somBuzinaTransito } from './som.js';
 import { desenharTiro, bocaDaArma, atualizarTiros } from './tiro.js';
 import { ganhar as pagar, fmt } from './terrenos.js';
+import { lotesPerto } from './terrenos.js';
 import { iniciarTerrenos, comprar, alternarObra, dicaTerreno, obra, lotesMeus, terrenosNoMapa, avisarTerreno, sairObra } from './terrenos.js';
 import { alternarCorrida, atualizarCorrida, alvoCorrida } from './entregas.js';
 import { entrarOnline, sairOnline, enviarEstado, atualizarOnline, posicoesJogadores, golpearJogador, quandoApanhar } from './online.js';
@@ -480,6 +481,7 @@ function quadro(){
   if(tLento>0.12){ tLento=0;
     minimapa(p.x,p.z,rumo, frota.filter(c=>c!==veic.dirigindo).map(c=>({x:c.obj.position.x,z:c.obj.position.z,h:c.h,comp:c.comp,larg:c.larg})), posicoesTransito(), alvoCorrida()||alvoTrab, posicoesJogadores(), {...terrenosNoMapa(), casas:casasNoMapa()}, gps.rota);
     desenharMapa();
+    lotesPerto(camera.position.x,camera.position.z);                // terreno longe some (terrenos.js)
     atualizarGuia(p.x,p.z);
     const r=ruaMaisProxima(p.x,p.z), nome=r?r.nome:'';
     if(!home.aberta){ const h=horaJogo();                                      // conquistas que dependem do estado

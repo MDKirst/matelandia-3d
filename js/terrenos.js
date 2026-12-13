@@ -17,6 +17,7 @@ import { ESPECIAIS, comoLote } from './especiais-dados.js';
 import { noCampo } from './campos.js';
 import { altura } from './relevo.js';
 import { LX0, LZ0, LX1, LZ1 } from './geo.js';
+import { porModo } from './config.js';
 import { telaTex, texCache } from './canvastex.js';
 import { lerJogador, gravarJogador } from './nuvem.js';
 import { nuvem, conectarNuvem, aoTrocarConta, ouvirLotes, ouvirBlocos, tomarLote, porBloco, tirarBloco, subirBlocos } from './nuvem.js';
@@ -334,6 +335,15 @@ function montarBarra(){
 }
 function marcarBarra(){ [...$('barra').querySelectorAll('.bloco')].forEach((d,i)=>d.classList.toggle('sel',i===obra.tipo&&!obra.tirar)); $('tirar').classList.toggle('sel',obra.tirar); }
 
+// peso (13/12, auditoria): os 268 terrenos somavam ~4.100 malhas desenhadas o tempo todo, mesmo do outro lado
+// da cidade (~70% das chamadas de desenho). Longe da câmera o grupo inteiro some; o lote continua existindo
+// (dono, blocos, colisão e raio da obra não dependem de estar visível). A obra aberta nunca some.
+const LOTE_VISTO=porModo(260,150);
+export function lotesPerto(cx,cz){
+  for(const l of lotes){ const r=LOTE_VISTO+Math.hypot(l.w,l.d)/2;
+    const ve=l===obra.lote||(l.cx-cx)**2+(l.cz-cz)**2<r*r;
+    if(l.grupo.visible!==ve) l.grupo.visible=ve; }
+}
 export function iniciarTerrenos(){
   definirBloqueioExtra(bloqueiaBloco);
   lotesVazios().forEach(montarLote);
