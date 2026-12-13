@@ -70,6 +70,7 @@ import { cavalgar, montou, textoCavalo, quandoAvisarCavalo } from './cavalgar.js
 import { atualizarLOD } from './lod.js';
 import { posicoesMotoqueiros, caixasMotos } from './motoqueiros.js';
 import { atualizarBrigas } from './brigas.js';
+import { tremer, parar, ritmoTempo, aplicarTremida } from './impacto.js';
 quandoAvisarCavalo(t=>avisarTerreno(t));
 
 // borda visível do mundo
@@ -215,7 +216,7 @@ function aoVolante(dt){
   aterro.cima=false; atualizarNivel(nivel,c.obj.position.x,c.obj.position.z);
   if(bateu && v0>4 && !c.montaria){            // bateu: estraga o veículo
     if(crianca&&v0>6) crime(1,'Atropelamento');
-    const inteiro=!c.quebrado; danificar(c,v0); somBatida(v0); if(inteiro&&c.quebrado) somExplosao();
+    const inteiro=!c.quebrado; danificar(c,v0); somBatida(v0); tremer(Math.min(1,v0/22)); if(v0>12) parar(0.08); if(inteiro&&c.quebrado) somExplosao();
     const [fx,fz]=frente(c.h), q=c.obj.position, alvoT=baterNoCarro(q.x+fx*c.comp*0.6,q.z+fz*c.comp*0.6,v0);
     if(alvoT&&v0>9) crime(1,'Batida');
   }
@@ -283,7 +284,7 @@ quandoAcordar(()=>{
 quandoAtropelar((x,z,k,morto)=>{ somPancada(); crime(morto?2:1,morto?'Atropelamento grave':'Atropelamento'); revolta(jogador.position.x,jogador.position.z); });
 // avacalhar: nocaute ou 2 pancadas em 20 s → a turma junta e bate (até desmaiar)
 let pancadas=[];
-quandoTurmaBater((dano,fx,fz)=>{ if(veic.dirigindo) return false; if(levarPancada(dano,fx,fz)) somPancada(); return vida.caido>0; },
+quandoTurmaBater((dano,fx,fz)=>{ if(veic.dirigindo) return false; if(levarPancada(dano,fx,fz)){ somPancada(); tremer(0.35); } return vida.caido>0; },
   ()=>{ noticiar('surra'); dispatchEvent(new Event('matelandia:surra')); });
 
 // soco/chute no meio do golpe: acerta pedestre ou outro jogador logo à frente
@@ -292,14 +293,14 @@ function acertar(tipo){
   if(tipo==='tiro'){ desenharTiro(bocaDaArma(suporte,fx,fz),fx,fz); somTiro(3); }
   const ped=golpearPedestre(p.x,p.z,fx,fz,tipo), jog=golpearJogador(p.x,p.z,fx,fz,tipo,DANO[tipo]), gan=golpearGangue(p.x,p.z,fx,fz,tipo);
   const cao=!ped&&!jog&&!gan&&golpearCao(p.x,p.z,fx,fz,tipo);           // chutou o cachorro: o bando vem (caes.js)
-  if((ped||jog||gan||cao)&&tipo!=='tiro') somPancada();
+  if((ped||jog||gan||cao)&&tipo!=='tiro'){ somPancada(); tremer(0.3); parar(0.05); }   // acertou: som + tremida + parada curta
   if(tipo==='tiro'&&(ped||jog)) crime(ped==='nocaute'?2:1, ped?'Tiro em pedestre':'Tiro em jogador');
   else if(ped==='nocaute') crime(1,'Agressão');
   if(ped){ const t=performance.now(); pancadas=pancadas.filter(x=>t-x<20000); pancadas.push(t);
     if(ped==='nocaute'||pancadas.length>=2){ pancadas=[]; revolta(p.x,p.z); } }
 }
 addEventListener('matelandia:bando',e=>avisarTerreno(`🐕 Mexeu com o cachorro: vieram ${e.detail.n}! Corre ou entra num carro`));
-quandoApanhar((dano,fx,fz)=>{ if(veic.dirigindo) return; if(levarPancada(dano,fx,fz)) somPancada(); }, ()=>[jogador.position.x,jogador.position.z]);
+quandoApanhar((dano,fx,fz)=>{ if(veic.dirigindo) return; if(levarPancada(dano,fx,fz)){ somPancada(); tremer(0.35); } }, ()=>[jogador.position.x,jogador.position.z]);
 
 // 🛒 produtos do balcão (negocios.js PRODUTOS): devolve texto de erro (não cobra) ou '' quando aplicou
 const efeito={ corrida:0, ultimo:null };
@@ -372,7 +373,7 @@ function quadro(){
   // 13/12 (auditoria): antes o dt era cortado em 0,05 s, então abaixo de 20 fps o jogo andava em câmera lenta
   // (a 8 fps, ~40% da velocidade). Agora vai até 0,1 s (10 fps) e o jogador/veículo é simulado em subpassos de
   // no máximo 1/60 s: mesma física em qualquer FPS e sem pular parede em quadro lento.
-  const dt=Math.min(relogio.getDelta(),0.1), SUB=Math.ceil(dt*60-1e-6)||1, dtSub=dt/SUB;
+  const dtReal=Math.min(relogio.getDelta(),0.1), dt=dtReal*ritmoTempo(), SUB=Math.ceil(dt*60-1e-6)||1, dtSub=dt/SUB;   // ritmoTempo: parada de impacto (impacto.js)
   if(home.aberta){ pedido.usar=false; jogador.visible=false; }          // tela inicial: ninguém se mexe
   else { const preso=cumprirPena(dt); if(preso){ pedido.usar=false; pedido.golpe=null; pedido.casa=false; }
     if(pedido.usar){ pedido.usar=false;
@@ -428,7 +429,7 @@ function quadro(){
     [...frota.filter(c=>c!==D).map(c=>[c.obj.position.x,c.obj.position.z,c.h,c.comp/2,c.larg/2]), ...posicoesTransito().filter(o=>!o[5]), ...posicoesPolicia(), ...caixasMotos().map(m=>[m.x,m.z,m.h,m.meio,m.larg])]);   // pedestre não atravessa veículo (o da BR alta passa por cima)
   if(!home.aberta) atualizarPolicia(dt,{x:p.x,z:p.z,dirigindo:!!D,v:D?D.v:0},prender);
   if(!home.aberta&&!casa.dentro) atualizarGangues(dt,{x:p.x,z:p.z,y:altura(p.x,p.z),dirigindo:!!D,caido:vida.caido>0||detido>0},
-    (dano,fx,fz)=>{ if(levarPancada(dano,fx,fz)) somPancada(); return vida.caido>0; }, avisarTerreno);
+    (dano,fx,fz)=>{ if(levarPancada(dano,fx,fz)){ somPancada(); tremer(0.35); } return vida.caido>0; }, avisarTerreno);
   efeitosVeiculos(dt); atualizarEfeitos(dt); atualizarBaloes(dt); atualizarNegocios(dt,p.x,p.z); atualizarEspeciais(dt);
   // celular: sem teclado, os botões de terreno aparecem conforme o lugar (B comprar / C construir / V negócio)
   { const toqueTela=TOQUE&&!home.aberta&&!veic.dirigindo, tb=$('terrBtn');
@@ -479,7 +480,7 @@ function quadro(){
     { const c=camera.position;                                          // câmera não entra no poste (tampava a tela toda)
       for(let k=0;k<8;k++){ const bate=postes.some(q=>Math.abs(q[0]-c.x)<0.8&&Math.abs(q[1]-c.z)<0.8&&Math.hypot(q[0]-c.x,q[1]-c.z)<0.8);
         if(!bate||c.y-altura(c.x,c.z)>8) break; c.lerp(alvo,0.12); } }
-    camera.lookAt(alvo); cameraFrontal(dt); }   // R: câmera frontal; moto inclina a câmera (camfrontal.js)
+    camera.lookAt(alvo); cameraFrontal(dt); aplicarTremida(dtReal); }   // R: câmera frontal; moto inclina a câmera (camfrontal.js)
   base.position.set(p.x,0,p.z);
   satelite.atualizar(p.x,p.z);
   atualizarTelhados(dt,p.x,p.z);
