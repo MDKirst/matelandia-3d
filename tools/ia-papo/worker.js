@@ -4,7 +4,7 @@
 // Público: alunos. Respostas curtas, sem palavrão, sem violência, sem álcool, sem dado pessoal.
 import { PERSONAS } from './personas.js';
 
-const ORIGENS = ['https://mdkirst.github.io', 'http://localhost:8737', 'http://127.0.0.1:8737'];
+const ORIGENS = ['https://mdkirst.github.io', 'https://html-classic.itch.zone', 'http://localhost:8737', 'http://127.0.0.1:8737'];
 const MODELO_PADRAO = '@cf/meta/llama-3.1-8b-instruct-fast';
 const MAX_FALA = 200, MAX_HIST = 7, POR_MINUTO = 8, MAX_TROCAS = 25;
 const FEIO = /(porra|caralh|puta|merda|bucet|foder|fod[ae]|viad|cuzao|cuzão|arrombad|piroc|xoxot|vagabund|desgraç|corno|bosta)/gi;

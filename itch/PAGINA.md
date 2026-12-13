@@ -60,8 +60,8 @@ Também em: https://mdkirst.github.io/matelandia-3d/
 
 ## O que muda no itch (testado num iframe em outro domínio e numa subpasta, como o itch serve)
 - **Funciona igual:** carregamento, jogo offline, teclado e mouse dentro do quadro, terrenos compartilhados (Firebase anônimo), modo online (Trystero).
-- **Conversa por IA dos moradores:** o servidor (`tools/ia-papo/worker.js`, lista `ORIGENS`) só aceita o GitHub Pages, então no itch os moradores usam as falas prontas. Para liberar, pôr `https://html-classic.itch.zone` na lista e rodar `npx wrangler deploy` (gasta a mesma cota diária da IA).
-- **Entrar com Google:** precisa adicionar `html-classic.itch.zone` em Firebase → Authentication → Settings → Authorized domains, senão o login dá erro (o resto do jogo segue sem login). Não foi testado no itch.
+- **Conversa por IA dos moradores:** liberada em 13/12 (`https://html-classic.itch.zone` na lista `ORIGENS` de `tools/ia-papo/worker.js`, Worker publicado). Usa a mesma cota diária da IA do GitHub Pages.
+- **Entrar com Google:** `html-classic.itch.zone` adicionado em 13/12 aos domínios autorizados do Firebase. Falta testar no itch de verdade: o login abre uma janela (popup) a partir do quadro do jogo.
 - **Contador de visitas:** quem jogar pelo itch também conta.
 
 ## Opcional: enviar pelo butler (atualiza só o que mudou)
