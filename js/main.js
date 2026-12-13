@@ -2,7 +2,7 @@
 import * as THREE from 'three';
 import { carregarRelevo, altura } from './relevo.js';
 import { nuvem } from './nuvem.js';   // primeiro: muda os shaders antes de qualquer desenho
-import { scene, camera, renderer, base, $ } from './cena.js';
+import { scene, camera, renderer, base, $, ajustarResolucao } from './cena.js';
 import { toLL, toXZ, LX0, LZ0, LX1, LZ1 } from './geo.js';
 import { ANDAR, CORRER } from './config.js';
 import { satelite } from './satelite.js';
@@ -374,6 +374,7 @@ function quadro(){
   // (a 8 fps, ~40% da velocidade). Agora vai até 0,1 s (10 fps) e o jogador/veículo é simulado em subpassos de
   // no máximo 1/60 s: mesma física em qualquer FPS e sem pular parede em quadro lento.
   const dtReal=Math.min(relogio.getDelta(),0.1), dt=dtReal*ritmoTempo(), SUB=Math.ceil(dt*60-1e-6)||1, dtSub=dt/SUB;   // ritmoTempo: parada de impacto (impacto.js)
+  ajustarResolucao(dtReal);                                                // menos pixels quando o quadro pesa (cena.js)
   if(home.aberta){ pedido.usar=false; jogador.visible=false; }          // tela inicial: ninguém se mexe
   else { const preso=cumprirPena(dt); if(preso){ pedido.usar=false; pedido.golpe=null; pedido.casa=false; }
     if(pedido.usar){ pedido.usar=false;
