@@ -119,6 +119,13 @@ export function animar(estado){
   av.acaoAtual=nova;
 }
 
+// 13/12 (auditoria): andar/correr tocavam sempre no mesmo ritmo, e com o joystick pela metade (ou o tênis/café
+// que corre 35% mais) os pés deslizavam no chão. k = velocidade real ÷ velocidade normal daquele passo.
+export function ritmoPasso(k){
+  const a=av.acaoAtual; if(!a||a.golpe||(a!==av.acoes.andar&&a!==av.acoes.correr)) return;
+  a.timeScale=Math.max(0.45,Math.min(1.6,k));
+}
+
 // Personagem escolhido na tela inicial (não há mais upload de .glb): carrega o arquivo e troca
 let pedido=0;
 // buf: o arquivo já baixado pela prévia da tela inicial (entra na hora, sem baixar de novo)

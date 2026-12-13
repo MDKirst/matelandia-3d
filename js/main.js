@@ -7,7 +7,7 @@ import { toLL, toXZ, LX0, LZ0, LX1, LZ1 } from './geo.js';
 import { ANDAR, CORRER } from './config.js';
 import { satelite } from './satelite.js';
 import { ruas, predios, carregarCidade, status } from './cidade.js';
-import { jogador, suporte, av, animar, animarGolpe, proximaDanca, nomeDanca } from './avatar.js';
+import { jogador, suporte, av, animar, animarGolpe, proximaDanca, nomeDanca, ritmoPasso } from './avatar.js';
 import { tecla, cam, toque, pedido } from './controles.js';
 import { bloqueado, ruaMaisProxima, pontoLivre, somarBloqueio } from './mundo.js';
 import { aterro, atualizarNivel, alturaNivel, perfil, bloqueioAterro } from './aterro.js';
@@ -176,7 +176,7 @@ function aPe(dt){
   if(danca&&(estado!=='parado'||golpe.tipo||vida.caido>0||detido>0||pulo.y>0)) danca=null;   // andou, apanhou ou pulou: para
   if(danca) estado=danca;
   estadoAPe=estado;
-  animar(estado); if(av.mixer) av.mixer.update(dt);
+  animar(estado); if(estado==='andar'||estado==='correr') ritmoPasso(policia.cena?.andando?1:forca*(estado==='correr'&&efeito.corrida>0?1.35:1)); if(av.mixer) av.mixer.update(dt);
   if(golpe.tipo&&!animarGolpe(golpe.tipo, golpe.seq)) poseGolpe(suporte, golpe.tipo, golpe.t/DUR[golpe.tipo], Math.sin(rumo), Math.cos(rumo));
   if(av.boneco){ const s=estado==='parado'?0:Math.sin(passo)*(estado==='correr'?0.9:0.55), q=av.boneco.userData.partes;
     q[0].rotation.x=s; q[1].rotation.x=-s; q[2].rotation.x=-s; q[3].rotation.x=s; }
