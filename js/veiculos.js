@@ -158,10 +158,15 @@ export function dirigir(dt, acel, giro, freio, obstaculo){
     c.v -= c.v*Math.abs(Math.sin(d))*0.55*dt;                                     // de lado o pneu arrasta e o carro perde velocidade
   }
   { let d=nh-c.md; d=Math.atan2(Math.sin(d),Math.cos(d)); c.deriva=Math.abs(d); c.ladoDeriva=Math.sign(d); }
-  const [fx,fz]=frente(c.md), p=c.obj.position, nx=p.x+fx*c.v*dt, nz=p.z+fz*c.v*dt;
-  const bate = colide(c,nx,nz,nh,obstaculo);
-  if(bate){ c.v *= -0.25; c.md=c.h; return true; }
-  p.set(nx,p.y,nz); c.h=nh; c.obj.rotation.y=nh;
+  // 13/12 (auditoria): em alta (moto com turbo ~66 m/s) o veículo andava mais de 3 m por quadro e só a posição
+  // final era testada: pulava poste, muro de blocos e quina de prédio. Agora o trecho é testado em pedaços de
+  // até 0,5 m; bateu num deles, para no último pedaço livre.
+  const [fx,fz]=frente(c.md), p=c.obj.position, h0=c.h, passos=Math.max(1,Math.ceil(Math.abs(c.v*dt)/0.5));
+  const x0=p.x, z0=p.z;
+  for(let i=1;i<=passos;i++){ const f=i/passos, nx=x0+fx*c.v*dt*f, nz=z0+fz*c.v*dt*f, hh=h0+(nh-h0)*f;
+    if(colide(c,nx,nz,hh,obstaculo)){ c.v *= -0.25; c.md=c.h; c.obj.rotation.y=c.h; return true; }
+    p.set(nx,p.y,nz); c.h=hh; }
+  c.obj.rotation.y=nh;
   // leve inclinação na curva e no freio, só para dar vida
   // rolagem: a carroceria deita para fora da curva (mais forte derrapando)
   const rolaAlvo = -esterco*Math.min(1,Math.abs(c.v)/15)*0.09 - (c.ladoDeriva||0)*Math.min(c.deriva||0,0.8)*0.06;
