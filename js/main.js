@@ -150,7 +150,7 @@ function aPe(dt){
     if(quer&&pulo.y===0&&vida.caido<=0&&!golpe.tipo&&detido<=0&&!casa.dentro) pulo.v=5.4;           // ~1 m de altura
     if(pulo.v||pulo.y){ pulo.v-=15*dt; pulo.y=Math.max(0,pulo.y+pulo.v*dt); if(pulo.y===0) pulo.v=0; } }
   const p=jogador.position;
-  lerObstaculos(); aterro.cima=nivel.alto;                                   // a colisão pergunta do nível do jogador
+  aterro.cima=nivel.alto;                                                    // a colisão pergunta do nível do jogador (obstáculos: lerObstaculos() 1× por quadro)
   const n0=batidas(p.x,p.z), pode=(x,z)=>{ const n=batidas(x,z); return n===0||n<n0; };
   if(n0>=4&&!casa.dentro){ const l=pertoLivre(p.x,p.z); if(l){ p.x=l[0]; p.z=l[1]; } }
   if(vida.empurra){ const [ex,ez]=vida.empurra; vida.empurra=null; if(!travado(p.x+ex,p.z+ez)){ p.x+=ex; p.z+=ez; } }
@@ -182,7 +182,7 @@ function aPe(dt){
     q[0].rotation.x=s; q[1].rotation.x=-s; q[2].rotation.x=-s; q[3].rotation.x=s; }
 }
 
-let distAPe=cam.dist, volante=0;
+let distAPe=cam.dist, volante=0, veloTxt='';
 quandoTransitoBuzinar((x,z)=>somBuzinaTransito(Math.hypot(x-jogador.position.x,z-jogador.position.z)));
 // empinar (23/11, pedido do Maicon): na moto, dois toques rápidos no acelerar (W/↑ ou joystick para cima) levantam a
 // roda da frente enquanto segura o acelerar; gira em volta da roda de trás. Solta, freia, vira muito ou passa de 4 s: desce.
@@ -241,8 +241,9 @@ function aoVolante(dt){
   // câmera vem para trás do veículo quando ele anda (parado, dá para olhar em volta)
   if(Math.abs(c.v)>0.6){ let d=c.h-cam.yaw; d=Math.atan2(Math.sin(d),Math.cos(d)); cam.yaw+=d*Math.min(1,dt*2.5); }
   cam.dist+= (c.tipo.cam-cam.dist)*Math.min(1,dt*3);
-  const s=document.createElement('small'); s.textContent=' km/h · '+(c.montaria?'🐎 '+textoCavalo(c):c.tipo.nome)+(c.quebrado?' · QUEBRADO':c.dano>0?` · motor ${Math.round(100-c.dano)}%`:'')+(veic.reforco.turbo>0?' · 🚀 turbo':'')+(nomeRadio()?' · 📻 '+nomeRadio():'');
-  $('velo').replaceChildren(String(Math.round(Math.abs(c.v)*3.6)), s);
+  // 13/12 (auditoria): antes criava um <small> novo a cada quadro (lixo para o coletor no celular); agora só mexe no DOM quando o texto muda
+  const vk=String(Math.round(Math.abs(c.v)*3.6)), vt=' km/h · '+(c.montaria?'🐎 '+textoCavalo(c):c.tipo.nome)+(c.quebrado?' · QUEBRADO':c.dano>0?` · motor ${Math.round(100-c.dano)}%`:'')+(veic.reforco.turbo>0?' · 🚀 turbo':'')+(nomeRadio()?' · 📻 '+nomeRadio():'');
+  if(vk+vt!==veloTxt){ veloTxt=vk+vt; const s=document.createElement('small'); s.textContent=vt; $('velo').replaceChildren(vk, s); }
   if(Math.abs(c.v)*3.6>100) conquista('veloz');
   if(c.montaria) efeitosVelocidade(dt,c,false,0); else efeitosVelocidade(dt,c,(acel<0&&c.v>1)||!!tecla.Space||toque.freio,giro);   // FOV, vento, tremida e fumaça de pneu
   // buzina (H ou botão no celular): ônibus, carreta e cavalo mecânico têm a grave; quem está na frente sai do caminho
@@ -392,7 +393,7 @@ function quadro(){
     if(pedido.golpe){ const g=pedido.golpe==='soco'&&av.arma?'tiro':pedido.golpe; pedido.golpe=null; if(!veic.dirigindo) golpear(g); }   // quem tem arma (Ricardo) atira no J
     atualizarLuta(dt, acertar); atualizarTiros(dt);
     tocarRadio();
-    if(veic.dirigindo){ for(let k=0;k<SUB&&veic.dirigindo;k++) aoVolante(dtSub); } else { buzinar(false); buzinaJogador.ativa=false; jogador.visible=true; for(let k=0;k<SUB;k++) aPe(dtSub); } }
+    if(veic.dirigindo){ for(let k=0;k<SUB&&veic.dirigindo;k++) aoVolante(dtSub); } else { buzinar(false); buzinaJogador.ativa=false; jogador.visible=true; lerObstaculos(); for(let k=0;k<SUB;k++) aPe(dtSub); } }
   const p=jogador.position;
 
   // dica de entrar / botão do celular
@@ -401,17 +402,17 @@ function quadro(){
   if(perto&&perto.tipo.id==='cavalo') $('dica').textContent='E · subir no cavalo mecânico';
   if(perto&&perto.rua) $('dica').textContent=`E · pegar ${perto.tipo.nome==='SUV'||perto.tipo.nome==='Ônibus'?'o':'a'} ${perto.tipo.nome}`+(perto.policia||perto.bike?' (crime!)':'');
   if(perto&&perto.cavalo) $('dica').textContent='E · montar no cavalo';
-  $('usar').style.display=(perto||veic.dirigindo)&&matchMedia('(pointer:coarse)').matches?'block':'none';
+  $('usar').style.display=(perto||veic.dirigindo)&&TOQUE?'block':'none';
   $('usar').textContent=veic.dirigindo?'Sair':'Entrar';
-  $('volanteBtns').style.display=veic.dirigindo&&!veic.dirigindo.montaria&&matchMedia('(pointer:coarse)').matches?'flex':'none';
+  $('volanteBtns').style.display=veic.dirigindo&&!veic.dirigindo.montaria&&TOQUE?'flex':'none';
   // pedestre perto (a pé): mostra as ações
   const loja=!home.aberta&&!veic.dirigindo&&!casa.dentro&&lojaAqui(p.x,p.z);
   const terr=!home.aberta&&!veic.dirigindo&&!perto?(casa.dentro?dicaCasa(p.x,p.z):loja?(loja.l?.negocio==='academia'?'E academia: treinar, whey, creatina':'E comprar no balcão (comida, remédio, roupa, conserto…)'):dicaTerreno(p.x,p.z)||dicaCasa(p.x,p.z)):'';
   if(terr){ $('dica').style.display='block'; $('dica').textContent=TOQUE?terr.replace(/\b[BCV] (?=comprar|construir|abrir|caixa)/g,'').replace(/^./,c=>c.toUpperCase()):terr; }   // celular: sem as teclas
   const gente=!home.aberta&&!veic.dirigindo&&!perto&&!terr&&pedestrePerto(p.x,p.z);
   if(gente){ $('dica').style.display='block'; $('dica').textContent='T conversar · G cumprimentar · H '+(gente.modo==='seguir'?'dispensar':'chamar')+' · X assustar'+(quantosSeguem()?` · ${quantosSeguem()} seguindo`:''); }
-  $('acoes').style.display=gente&&matchMedia('(pointer:coarse)').matches?'flex':'none';
-  $('luta').style.display=!home.aberta&&!veic.dirigindo&&matchMedia('(pointer:coarse)').matches?'flex':'none';
+  $('acoes').style.display=gente&&TOQUE?'flex':'none';
+  $('luta').style.display=!home.aberta&&!veic.dirigindo&&TOQUE?'flex':'none';
 
   const eu=jogAlto(p.x,p.z);
   const D=veic.dirigindo, outros=[[p.x,p.z,D?D.comp/2:0.5,D?D.larg/2:0.5,0,eu?1:0], ...frota.filter(c=>c!==D).map(c=>[c.obj.position.x,c.obj.position.z,c.comp/2,c.larg/2,Math.abs(c.v||0)<0.5?1:0,c.alto&&perfil(c.obj.position.x,c.obj.position.z)>1.2?1:0])];   // 6º: em cima da BR alta (trincheira)   // 5º: estacionado (o trânsito desvia)
@@ -430,7 +431,7 @@ function quadro(){
     (dano,fx,fz)=>{ if(levarPancada(dano,fx,fz)) somPancada(); return vida.caido>0; }, avisarTerreno);
   efeitosVeiculos(dt); atualizarEfeitos(dt); atualizarBaloes(dt); atualizarNegocios(dt,p.x,p.z); atualizarEspeciais(dt);
   // celular: sem teclado, os botões de terreno aparecem conforme o lugar (B comprar / C construir / V negócio)
-  { const toqueTela=matchMedia('(pointer:coarse)').matches&&!home.aberta&&!veic.dirigindo, tb=$('terrBtn');
+  { const toqueTela=TOQUE&&!home.aberta&&!veic.dirigindo, tb=$('terrBtn');
     const dc=toqueTela?(loja?'E balcao':dicaCasa(p.x,p.z)):'', cb=$('casaCtx'), ac=dc.startsWith('B ')?'comprar':dc.startsWith('E ')?'usar':null;   // casa: comprar, entrar, sair, dormir
     cb.style.display=ac&&!veic.dirigindo?'block':'none';
     if(ac&&cb.dataset.k!==dc){ cb.dataset.k=dc; cb.dataset.acao=ac; cb.textContent=dc==='E balcao'?'🛒 Balcão':dc.includes('comprar')?'🏡 Comprar casa':dc.includes('entrar')?'🚪 Entrar em casa':dc.includes('sair')?'🚪 Sair de casa':'🛏️ Dormir'; }
