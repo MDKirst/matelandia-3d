@@ -1,8 +1,8 @@
 # Matelândia 3D — Game Design Document
 
-**Versão:** 0.1 · **Atualizado:** 2026-12-13 · [Features](#feature-index) · [Decisions](#decisions) · [Change log](#change-log) · [Arquitetura](ARCHITECTURE.md)
+**Versão:** 0.2 · **Atualizado:** 2026-12-13 · [Features](#feature-index) · [Decisions](#decisions) · [Change log](#change-log) · [Arquitetura](ARCHITECTURE.md)
 
-> Descreve o jogo **como ele é hoje** (commit `33716f0`), lido do código. Não é um plano.
+> Descreve o jogo **como ele é hoje**, lido do código. Não é um plano.
 
 ## Resumo
 O jogador anda, dirige e vive em uma versão 3D da cidade real de Matelândia-PR, no navegador, sem instalar nada. Ganha M$ com entregas e trabalhos, compra terrenos e casas, constrói com blocos, abre um negócio e encontra os amigos no modo online. Não há fim: é um mundo aberto estilo GTA, com polícia, gangues à noite e um jornal que noticia o que os jogadores fazem.
@@ -64,13 +64,13 @@ Retângulo de Matelândia (lat −25,2585 a −25,2212; lon −54,0010 a −53,9
 | Terrenos e construção | implemented | MVP | Compra sem limite por jogador (desde 17/11), blocos, salvo no Firebase | — |
 | Negócios | implemented | MVP | Padaria, mercado, oficina etc. com atendente e clientes; caixa | — |
 | Casa própria | implemented | MVP | Qualquer casa à venda; interior com cama (energia) | — |
-| Luta e energia | implemented | MVP | Soco/chute, energia 100, desmaio → hospital (M$ 150) | — |
+| Luta e energia | implemented | MVP | Soco/chute com tremida e parada de impacto, energia 100, desmaio → hospital (M$ 150) | — |
 | Polícia | implemented | MVP | Estrelas por crime, perseguição, prisão (M$ 500, 15 s) | — |
 | Gangues | implemented | MVP | Dois bairros, 19h–5h, barricadas e bar como QG | — |
 | Modo online | implemented | MVP | Trystero (WebRTC), salas de 15, chat, posição/golpes | — |
 | Mapa, GPS, minimapa | implemented | MVP | Rota pelas ruas, seta até o destino | — |
 | Jornal, conquistas, foto | implemented | MVP | 29 conquistas; manchetes dos fatos | — |
-| Modo leve | implemented | MVP | Pixel ratio 1,25, sem AA, neblina curta, menos NPCs | — |
+| Modo leve | implemented | MVP | Pixel ratio 1,25, sem AA, neblina curta, menos NPCs; resolução adaptativa em todos os modos | — |
 
 ## Decisions
 
@@ -83,7 +83,8 @@ Retângulo de Matelândia (lat −25,2585 a −25,2212; lon −54,0010 a −53,9
 | D-005 | 2026-11-17 | Bancos e comércios que viraram terreno ficam terreno | recolocar fachadas reais | lotes já vendidos | mapa |
 
 ## Open questions
-- **Riscos:** desempenho em celular fraco (medido 2026-12-13 no PC: ~3.900 chamadas de desenho e 2,4 mi de triângulos por quadro; ver relatório da auditoria); conteúdo de crime (tiro em pedestre, balada, gangues) frente ao pilar 4.
+- **Riscos:** desempenho em celular fraco (medido no painel do PC, à noite: 3.932 → 682 chamadas de desenho e 128 → 62 ms por quadro depois das correções de 13/12; falta medir no celular); conteúdo de crime (tiro em pedestre, balada, gangues) frente ao pilar 4.
 
 ## Change log
 **0.1 (2026-12-13):** primeiro GDD, descrevendo o jogo como está no commit `33716f0`.
+**0.2 (2026-12-13):** 10 correções da auditoria (desempenho, física, câmera, animação, impacto), commits `abe40f0`…`9f27cb9`.
