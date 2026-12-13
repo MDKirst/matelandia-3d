@@ -368,7 +368,10 @@ function atualizarGuia(px,pz){
 
 function quadro(){
   requestAnimationFrame(quadro);
-  const dt=Math.min(relogio.getDelta(),0.05);
+  // 13/12 (auditoria): antes o dt era cortado em 0,05 s, então abaixo de 20 fps o jogo andava em câmera lenta
+  // (a 8 fps, ~40% da velocidade). Agora vai até 0,1 s (10 fps) e o jogador/veículo é simulado em subpassos de
+  // no máximo 1/60 s: mesma física em qualquer FPS e sem pular parede em quadro lento.
+  const dt=Math.min(relogio.getDelta(),0.1), SUB=Math.ceil(dt*60-1e-6)||1, dtSub=dt/SUB;
   if(home.aberta){ pedido.usar=false; jogador.visible=false; }          // tela inicial: ninguém se mexe
   else { const preso=cumprirPena(dt); if(preso){ pedido.usar=false; pedido.golpe=null; pedido.casa=false; }
     if(pedido.usar){ pedido.usar=false;
@@ -389,7 +392,7 @@ function quadro(){
     if(pedido.golpe){ const g=pedido.golpe==='soco'&&av.arma?'tiro':pedido.golpe; pedido.golpe=null; if(!veic.dirigindo) golpear(g); }   // quem tem arma (Ricardo) atira no J
     atualizarLuta(dt, acertar); atualizarTiros(dt);
     tocarRadio();
-    if(veic.dirigindo) aoVolante(dt); else { buzinar(false); buzinaJogador.ativa=false; jogador.visible=true; aPe(dt); } }
+    if(veic.dirigindo){ for(let k=0;k<SUB&&veic.dirigindo;k++) aoVolante(dtSub); } else { buzinar(false); buzinaJogador.ativa=false; jogador.visible=true; for(let k=0;k<SUB;k++) aPe(dtSub); } }
   const p=jogador.position;
 
   // dica de entrar / botão do celular
