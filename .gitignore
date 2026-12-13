@@ -5,3 +5,7 @@ tools/teste/fotos/
 tools/teste/package*.json
 
 tools/avisos/estado.json
+
+# pacote do itch.io (tools/empacotar_itch.py)
+itch/build/
+itch/*.zip
