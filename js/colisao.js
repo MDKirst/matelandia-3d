@@ -7,6 +7,7 @@ import { policia } from './policia.js';
 import { frota } from './veiculos.js';
 import { altoNaRua } from './aterro.js';
 import { caixasMotos } from './motoqueiros.js';
+import { caixasMotoboys } from './motoboys.js';
 
 // caixa: { x, z, h, meio, larg, ref, tipo, v } · frente do veículo = (-sin h, -cos h), como no resto do jogo
 let cache=[], tCache=-1;
@@ -18,6 +19,7 @@ export function caixasVeiculos(){
   for(const c of policia.carros) L.push({ x:c.x, z:c.z, h:c.h, meio:c.meio, larg:c.larg, ref:c, tipo:'policia', v:c.v||0 });
   for(const c of frota) if(c.obj.visible!==false) L.push({ x:c.obj.position.x, z:c.obj.position.z, h:c.h, meio:c.comp/2, larg:c.larg/2, ref:c, tipo:'frota', v:c.v||0 });
   for(const m of caixasMotos()) L.push(m);
+  for(const m of caixasMotoboys()) L.push(m);
   cache=L; tCache=t; return L;
 }
 

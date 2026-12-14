@@ -33,6 +33,8 @@ const C_BAR=[[0,0.8],[2,0.3],[3,0.05],[11,0.1],[12,0.4],[14,0.15],[17,0.4],[18.5
 const C_FARMA=[[0,0.15],[7,0.4],[8,0.8],[19,0.7],[22,0.3],[24,0.15]];
 // escola (25/11): picos na entrada e na saída das aulas do Colégio Euclides
 const C_ESCOLA=[[0,0],[6.4,0.1],[7,1],[7.7,0.3],[9.5,0.7],[10.1,0.2],[11.4,1],[12.3,0.6],[12.9,1],[13.5,0.3],[15.2,0.7],[15.8,0.2],[17.2,1],[18,0.3],[19,0.05],[24,0]];
+// academia: cheia de manhã cedo e à noite, depois do trabalho
+const C_ACAD=[[0,0],[5.3,0.05],[6,1],[8.5,0.6],[11,0.3],[14,0.3],[17.5,0.8],[19,1],[21.5,0.5],[22.5,0.05],[24,0]];
 const C_SORVETE=[[0,0],[9.5,0.05],[10.5,0.4],[13,0.8],[16,1],[19,0.7],[21.5,0.2],[22,0],[24,0]];
 export const TIPOS = {
   padaria:   { nome:'Padaria',    ic:'🥖', preco:6000,  hora:900,  venda:[8,25],   cor:0xF97316, piso:'#e9dcc4', prod:[0xc8893f,0xe0b070,0xa86b2e,0xf2d6a2,0x8a4f22], curva:C_PADARIA, fala:'Me vê 10 pães, por favor!' },
@@ -55,6 +57,12 @@ export const TIPOS = {
   cantina:   { nome:'Cantina',     ic:'🥪', preco:6000, hora:950,  venda:[6,25],   cor:0xea580c, piso:'#fff7ed', prod:[0xfacc15,0xea580c,0x16a34a,0x7c2d12,0xffffff], curva:C_ESCOLA, fala:'Um misto quente e um suco!', mesas:true, escola:true },
   reforco:   { nome:'Reforço Escolar', ic:'📖', preco:7000, hora:1100, venda:[25,80], cor:0x2563eb, piso:'#eff6ff', prod:[0x2563eb,0xdc2626,0x16a34a,0xfacc15], curva:C_ESCOLA, fala:'Vim pra aula de matemática!', mesas:true, escola:true },
   xerox:     { nome:'Xerox e Impressão', ic:'🖨️', preco:5000, hora:800, venda:[3,30], cor:0x475569, piso:'#f1f5f9', prod:[0xffffff,0xe5e7eb,0x2563eb,0x111827], curva:C_ESCOLA, fala:'Imprime meu trabalho, por favor?', escola:true },
+  // 14/12 (pedido do Maicon: "academia, cabeleireiro e tals")
+  musculacao:{ nome:'Academia',     ic:'🏋️', preco:11000, hora:1700, venda:[40,120], cor:0x111827, piso:'#3f3f46', prod:[0x111827,0x6b7280,0xdc2626,0xfacc15], curva:C_ACAD, fala:'Hoje é dia de perna!', academia:true },
+  salao:     { nome:'Salão de Beleza', ic:'💇', preco:7500, hora:1150, venda:[30,110], cor:0xc026d3, piso:'#fdf4ff', prod:[0xf0abfc,0xffffff,0xfde68a,0xf472b6,0xa855f7], curva:C_LOJA, fala:'Quero uma escova e fazer as unhas!', salao:true },
+  lavacar:   { nome:'Lava-Car',     ic:'🚿', preco:8000,  hora:1250, venda:[30,90],   cor:0x0369a1, piso:'#cbd5e1', prod:[0x0ea5e9,0xfacc15,0xffffff,0x16a34a], curva:C_LOJA, fala:'Lavagem completa, com cera!', portao:true, lavacar:true },
+  pastelaria:{ nome:'Pastelaria',   ic:'🥟', preco:6500,  hora:1000, venda:[8,30],    cor:0xca8a04, piso:'#fef9c3', prod:[0xfacc15,0xf59e0b,0x16a34a,0xffffff], curva:C_COMIDA, fala:'Um pastel de carne e um caldo de cana!', mesas:true },
+  motopecas: { nome:'Moto Peças',   ic:'🏍️', preco:9000,  hora:1400, venda:[30,250],  cor:0xea580c, piso:'#e5e7eb', prod:[0x111827,0xea580c,0x6b7280,0xdc2626,0x1d4ed8], curva:C_LOJA, fala:'Tem relação pra CG 160?' },
   // moradia (21/11): casa para morar (sem renda; V descansa e enche a energia) e casa de aluguel (rende o aluguel)
   casa:      { nome:'Casa',        ic:'🏡', preco:20000, hora:0,    venda:[0,0], cor:0xf97316, piso:'#e7e5e4', prod:[0xffffff], curva:C_LOJA, fala:'', casa:true, residencial:true },
   aluguel:   { nome:'Casa de aluguel', ic:'🏠', preco:14000, hora:1000, venda:[0,0], cor:0x2563eb, piso:'#e7e5e4', prod:[0xffffff], curva:C_LOJA, fala:'', casa:true, residencial:true, alugada:true },
@@ -90,6 +98,11 @@ const MENU = {
   cantina:   [['🥪','Misto quente','8'],['🧃','Suco de caixinha','4'],['🍌','Fruta','3'],['🥟','Salgado assado','6'],['🍫','Chocolate','5']],
   reforco:   [['📐','Matemática','30/h'],['📖','Português','30/h'],['🔬','Ciências','30/h'],['🌎','Inglês','35/h'],['📝','Simulado','15']],
   xerox:     [['🖨️','Cópia P&B','0,50'],['🌈','Cópia colorida','2'],['📄','Impressão','1'],['📎','Encadernação','8'],['🪪','Plastificação','5']],
+  musculacao:[['🏋️','Mensalidade','89'],['🏃','Diária','15'],['🥤','Whey','45'],['⚡','Creatina','35'],['🧑‍🏫','Personal','60/h']],
+  salao:     [['💇','Corte feminino','60'],['💅','Unhas','35'],['🪮','Escova','40'],['🎨','Pintura','120'],['💄','Maquiagem','70']],
+  lavacar:   [['🚿','Lavagem simples','30'],['✨','Completa c/ cera','60'],['🧽','Higienização','120'],['🏍️','Lavagem de moto','20'],['🛞','Pretinho no pneu','10']],
+  pastelaria:[['🥟','Pastel de carne','10'],['🧀','Pastel de queijo','9'],['🍕','Pastel de pizza','10'],['🥤','Caldo de cana','8'],['🍫','Pastel doce','11']],
+  motopecas: [['⛓️','Kit relação','189'],['🛞','Pneu de moto','229'],['🛢️','Óleo 1 L','39'],['🪖','Capacete','249'],['💡','Lâmpada farol','25']],
   papelaria: [['📒','Caderno','25'],['✏️','Lápis','2'],['🖊️','Caneta','3'],['🎒','Mochila','89'],['📐','Régua','4']],
 };
 function texCartaz(it,cor){ return texCache('cartaz|'+it.join('|')+'|'+cor,()=>texCartaz0(it,cor)); }
@@ -295,7 +308,7 @@ function montarPredio(l){
   piso.position.set((X0+X1)/2,0.03,(Z0+Z1)/2); g.add(piso);
   // paredes: laterais e fundo inteiras; frente com vitrine dos dois lados da porta
   cx3(g,MAT.parede,X0,X0+0.2,0,H,Z0,Z1); cx3(g,MAT.parede,X1-0.2,X1,0,H,Z0,Z1); cx3(g,MAT.parede,X0,X1,0,H,Z1-0.2,Z1);
-  const porta=T.oficina?[2,10]:PORTA;
+  const porta=T.oficina||T.portao?[2,10]:PORTA;
   const dn=meu(l)?danoDe(l.id):null, cacos=[];                                 // vândalos (03/12): só o dono vê o estrago (fica no navegador dele)
   let pv=0;
   for(const [a,b] of [[X0,porta[0]],[porta[1],X1]]){ if(b-a<0.3) continue;
@@ -318,8 +331,8 @@ function montarPredio(l){
     for(let x=a+0.1;x<b-0.05;x+=0.22) cx3(g,MAT.metal,x-0.025,x+0.025,0.6,2.9,Z0-0.12,Z0-0.07);
     for(const y of [0.62,1.75,2.85]) cx3(g,MAT.metal,a,b,y-0.03,y+0.03,Z0-0.13,Z0-0.06); }
   if(dn?.prot?.alarme) cx3(g,matAlarme(),porta[1]+0.2,porta[1]+0.6,2.95,3.35,Z0-0.12,Z0);       // 🚨 caixinha vermelha do alarme
-  cx3(g,MAT.parede,porta[0],porta[1],T.oficina?3.4:2.6,H,Z0,Z0+0.2);                         // verga da porta
-  if(T.oficina) for(let y=3.4;y<H;y+=0.12) cx3(g,MAT.metal,porta[0],porta[1],y,y+0.06,Z0-0.05,Z0);   // portão de enrolar aberto
+  cx3(g,MAT.parede,porta[0],porta[1],T.oficina||T.portao?3.4:2.6,H,Z0,Z0+0.2);                         // verga da porta
+  if(T.oficina||T.portao) for(let y=3.4;y<H;y+=0.12) cx3(g,MAT.metal,porta[0],porta[1],y,y+0.06,Z0-0.05,Z0);   // portão de enrolar aberto
   cx3(g,MAT.laje,X0-0.2,X1+0.2,H,H+0.3,Z0-0.2,Z1+0.2);                                        // laje
   // letreiro e toldo
   const let1=new THREE.Mesh(new THREE.PlaneGeometry(X1-X0,1.1),new THREE.MeshBasicMaterial({map:texLetreiro(nomeNeg(l),T.ic,T.cor)}));
@@ -327,7 +340,7 @@ function montarPredio(l){
   const toldo=new THREE.Mesh(new THREE.BoxGeometry(X1-X0-0.4,0.06,1.4),cor); toldo.position.set((X0+X1)/2,2.75,Z0-0.65); toldo.rotation.x=-0.32; g.add(toldo);
   const franja=new THREE.Mesh(new THREE.BoxGeometry(X1-X0-0.4,0.25,0.04),lamb(0xffffff)); franja.position.set((X0+X1)/2,2.42,Z0-1.3); g.add(franja);
   // balcão e caixa registradora
-  const bz=T.oficina?12:T.bar?Z1-4:9;
+  const bz=T.oficina||T.portao?12:T.bar?Z1-4:9;
   cx3(g,MAT.balcao,3,9,0,1.0,bz,bz+0.8); cx3(g,cor,3,9,1.0,1.06,bz-0.05,bz+0.85);
   cx3(g,MAT.metal,7.8,8.25,1.06,1.22,bz+0.3,bz+0.62); cx3(g,MAT.escuro,7.83,8.22,1.22,1.42,bz+0.52,bz+0.58);   // caixa registradora e tela
   const itens=MENU[l.negocio]||[];
@@ -340,13 +353,13 @@ function montarPredio(l){
   // copos/potes no balcão
   for(let i=0;i<3;i++){ const cp=new THREE.Mesh(new THREE.CylinderGeometry(0.06,0.05,0.16,10),lamb(T.prod[i%T.prod.length])); cp.position.set(6.4+i*0.25,1.14,bz+0.4); g.add(cp); }
   // quadro de preços na parede do fundo (atrás do atendente) e cartazes nas laterais
-  const quadro=new THREE.Mesh(new THREE.PlaneGeometry(4.6,1.72),new THREE.MeshBasicMaterial({map:texQuadro(itens,T.oficina?'SERVIÇOS':['padaria','lanchonete','bar'].includes(l.negocio)?'CARDÁPIO':'OFERTAS')}));
+  const quadro=new THREE.Mesh(new THREE.PlaneGeometry(4.6,1.72),new THREE.MeshBasicMaterial({map:texQuadro(itens,T.oficina||T.portao||T.salao||T.academia?'SERVIÇOS':['padaria','lanchonete','bar','pastelaria'].includes(l.negocio)?'CARDÁPIO':'OFERTAS')}));
   quadro.position.set(6,2.75,Z1-0.22); quadro.rotation.y=Math.PI; g.add(quadro);
   itens.forEach((it,i)=>{ if(i>=4) return; const esq=i<2, z=4.6+(i%2)*4.2;
     const c=new THREE.Mesh(new THREE.PlaneGeometry(1.0,1.25),new THREE.MeshBasicMaterial({map:texCartaz(it,T.cor)}));
     c.position.set(esq?X0+0.22:X1-0.22,3.0,z); c.rotation.y=esq?Math.PI/2:-Math.PI/2; g.add(c); });
   // um cartaz na vitrine, virado para a rua
-  if(itens[0]&&!T.oficina){ const v=new THREE.Mesh(new THREE.PlaneGeometry(0.9,1.12),new THREE.MeshBasicMaterial({map:texCartaz(itens[0],T.cor)})); v.position.set(2.6,1.6,Z0+0.17); v.rotation.y=Math.PI; g.add(v); }
+  if(itens[0]&&!T.oficina&&!T.portao){ const v=new THREE.Mesh(new THREE.PlaneGeometry(0.9,1.12),new THREE.MeshBasicMaterial({map:texCartaz(itens[0],T.cor)})); v.position.set(2.6,1.6,Z0+0.17); v.rotation.y=Math.PI; g.add(v); }
   // produtos: prateleiras nas laterais (ou araras, mesas, pneus)
   const prods=[], cores=T.prod;
   const prat=(x0,x1)=>{ cx3(g,MAT.madeira,x0,x1,0,2.1,4,bz-0.6).material=MAT.madeira;
@@ -359,6 +372,24 @@ function montarPredio(l){
       for(let z=4.2;z<7.9;z+=0.28) prods.push([x+0.02,1.05,z,cores[(prods.length*5+1)%cores.length],'roupa']); } prat(X1-0.8,X1-0.2); }
   else if(T.oficina){ for(let i=0;i<6;i++){ const p=new THREE.Mesh(new THREE.TorusGeometry(0.33,0.13,8,16),MAT.escuro); p.rotation.y=Math.PI/2; p.position.set(X0+0.6,0.46+(i%3)*0.27,4+Math.floor(i/3)*0.9+(i%3)*0.05); g.add(p); }
     cx3(g,MAT.metal,X1-1.2,X1-0.3,0,1.1,4,6); cx3(g,lamb(0xb91c1c),X1-1.15,X1-0.35,1.1,1.6,4.2,5.8); }
+  else if(T.academia){                                                   // esteiras na esquerda, supino no meio, halteres e espelho na direita
+    for(const z of [4.2,6.4]){ cx3(g,MAT.escuro,X0+0.4,X0+1.3,0,0.25,z,z+1.8); cx3(g,lamb(0x374151),X0+0.45,X0+1.25,0.25,0.28,z+0.1,z+1.7);
+      for(const x of [X0+0.42,X0+1.24]) cx3(g,MAT.metal,x-0.03,x+0.03,0.25,1.25,z+0.05,z+0.11); cx3(g,MAT.escuro,X0+0.4,X0+1.3,1.2,1.35,z,z+0.18); }
+    cx3(g,MAT.escuro,5.6,6.4,0,0.45,4.8,6.6); cx3(g,cor,5.65,6.35,0.45,0.55,4.9,6.5);                    // banco do supino
+    for(const x of [5.15,6.85]) cx3(g,MAT.metal,x-0.04,x+0.04,0,1.25,4.85,4.95);
+    cx3(g,MAT.metal,4.4,7.6,1.2,1.24,4.88,4.92); for(const x of [4.55,7.45]){ const a=new THREE.Mesh(new THREE.CylinderGeometry(0.28,0.28,0.08,14).rotateZ(Math.PI/2),MAT.escuro); a.position.set(x,1.22,4.9); g.add(a); }
+    cx3(g,MAT.escuro,X1-1.1,X1-0.3,0,0.7,4.2,7.8);                                                  // suporte dos halteres
+    for(let z=4.4;z<7.7;z+=0.42) for(const y of [0.5,0.78]){ const hb=new THREE.Mesh(new THREE.CylinderGeometry(0.09,0.09,0.36,10).rotateZ(Math.PI/2),lamb(0x111827)); hb.position.set(X1-0.7,y,z); g.add(hb); }
+    cx3(g,lamb(0xdbeafe),X1-0.24,X1-0.2,0.8,2.6,4.2,8.2); }                                         // espelhão
+  else if(T.salao){                                                     // cadeiras de corte com espelho na direita, lavatório no fundo, prateleira na esquerda
+    prat(X0+0.2,X0+0.8);
+    for(const z of [4.4,6.6]){ cx3(g,lamb(0xfdf4ff),X1-0.24,X1-0.2,1.0,2.3,z-0.1,z+1.2); cx3(g,MAT.madeira,X1-0.6,X1-0.24,0.8,0.86,z-0.1,z+1.2);   // espelho e bancada
+      cx3(g,MAT.metal,8.6,8.8,0,0.45,z+0.3,z+0.75); cx3(g,cor,8.25,9.15,0.45,0.75,z+0.1,z+0.95); cx3(g,cor,8.9,9.15,0.75,1.5,z+0.1,z+0.95); }   // cadeira virada para o espelho
+    cx3(g,lamb(0xffffff),4.2,5.4,0,0.9,bz-1.6,bz-0.9); cx3(g,MAT.escuro,4.4,5.2,0.9,0.95,bz-1.5,bz-1.0); }   // lavatório
+  else if(T.lavacar){                                                    // baldes, mangueira enrolada e prateleira de produtos (o carro vem em carroNoConserto)
+    for(const [x,z,c] of [[X0+0.7,4.2,0x0ea5e9],[X0+0.7,4.9,0xfacc15]]){ const b=new THREE.Mesh(new THREE.CylinderGeometry(0.22,0.18,0.4,12),lamb(c)); b.position.set(x,0.2,z); g.add(b); }
+    const mg=new THREE.Mesh(new THREE.TorusGeometry(0.35,0.04,6,20),lamb(0x16a34a)); mg.position.set(X0+0.25,1.3,7); mg.rotation.y=Math.PI/2; g.add(mg);
+    prat(X1-0.8,X1-0.2); }
   else { prat(X0+0.2,X0+0.8); prat(X1-0.8,X1-0.2); cx3(g,MAT.madeira,5.3,6.7,0,1.3,4.8,7.2);
     for(let y=0.5;y<1.4;y+=0.4) for(let z=5;z<7.1;z+=0.4) for(const x of [5.5,6.5]) prods.push([x,y+0.12,z,cores[(prods.length*3)%cores.length]]); }
   if(prods.length){ const geo=new THREE.BoxGeometry(0.3,0.3,0.3), geoR=new THREE.BoxGeometry(0.06,0.7,0.5), m=new THREE.MeshLambertMaterial({color:0xffffff});
@@ -415,7 +446,7 @@ function abrirNaTela(l){
   abertos.set(l.id,n);
   if(!TIPOS[l.negocio].residencial) carregarMoldes().then(()=>{ if(abertos.get(l.id)!==n||n.atendente) return; const b=boneco(); if(!b) return;
     b.obj.position.set(6,b.pe,l.balcao+1.5); b.obj.rotation.y=Math.PI; g.add(b.obj); animar(b,'parado'); n.atendente=b; });
-  if(l.negocio==='oficina') carroNoConserto(n);
+  if(l.negocio==='oficina'||l.negocio==='lavacar') carroNoConserto(n);
   if(l.negocio==='oficina'&&meu(l)){ const x=l.A[0]+l.t[0]*2.8+l.n[0]*1.0, z=l.A[1]+l.t[1]*2.8+l.n[1]*1.0;   // na frente da porta, de lado para a rua
     estacionarMoto(x,z,Math.atan2(-l.t[0],-l.t[1])); }
 }
@@ -428,6 +459,15 @@ async function carroNoConserto(n){
   const carro=molde.clone(), cz=6.8; carro.position.set(6,0,cz); n.g.add(carro);           // frente = -Z = para a rua
   const box=new THREE.Box3().setFromObject(molde), tam=box.getSize(new THREE.Vector3());
   const frente=cz+box.min.z+0.35, topo=box.max.y*0.6, larg=Math.min(1.4,tam.x*0.58), compCapo=Math.min(1.1,tam.z*0.25);   // +0,35: o bico do carro é baixo
+  if(n.l.negocio==='lavacar'){                                                  // lava-car: carro coberto de espuma e um funcionário esfregando do lado
+    const esp=new THREE.InstancedMesh(new THREE.SphereGeometry(0.16,8,6),lamb(0xffffff),70), M=new THREE.Matrix4(), q=new THREE.Quaternion(), v=new THREE.Vector3(), e=new THREE.Vector3();
+    for(let i=0;i<70;i++){ const lado=i%3, x=lado===0?6+(Math.random()-0.5)*tam.x*0.8:6+(lado===1?-1:1)*tam.x*0.5, y=lado===0?box.max.y*(0.75+Math.random()*0.2):0.3+Math.random()*box.max.y*0.5;
+      esp.setMatrixAt(i,M.compose(v.set(x,y,cz+box.min.z+0.3+Math.random()*(tam.z-0.6)),q,e.setScalar(0.6+Math.random()*0.9))); }
+    n.g.add(esp);
+    for(let u=Math.floor(6-tam.x/2);u<Math.ceil(6+tam.x/2);u++) for(let v=Math.floor(cz+box.min.z);v<Math.ceil(cz+box.max.z);v++) n.l.ocupaNeg?.add(u+','+v);
+    await carregarMoldes(); if(abertos.get(n.l.id)!==n) return;
+    const m=boneco(); if(!m) return;
+    m.obj.position.set(6-tam.x/2-0.55,m.pe,cz); m.obj.rotation.y=Math.PI/2; n.g.add(m.obj); animar(m,'mexer'); n.mecanico=m; m.t=0; return; }
   // vão do motor: bloco escuro com peças, por cima do capô fechado do modelo
   cx3(n.g,MAT.escuro,6-larg/2,6+larg/2,topo-0.12,topo+0.02,frente,frente+compCapo);
   cx3(n.g,MAT.metal,5.6,6.2,topo+0.02,topo+0.22,frente+0.25,frente+0.8); cx3(n.g,lamb(0xb91c1c),6.3,6.55,topo+0.02,topo+0.14,frente+0.2,frente+0.45);
@@ -448,7 +488,7 @@ function fecharNaTela(l){ const n=abertos.get(l.id); if(n){ n.tiraLuz?.(); l.gru
 function novoCliente(n){
   const b=boneco(); if(!b) return; const lado=Math.random()<0.5?-1:1;
   const fila=n.clientes.length, bx=4+((fila*1.7+Math.random())%4);
-  const bz=n.l.balcao, volta=n.l.negocio==='oficina'?[[9.3,Z0+1.2],[9.3,bz-0.7]]:[[6,Z0+1.2]];          // oficina: dá a volta no carro
+  const bz=n.l.balcao, volta=n.l.negocio==='oficina'||n.l.negocio==='lavacar'?[[9.3,Z0+1.2],[9.3,bz-0.7]]:[[6,Z0+1.2]];          // oficina: dá a volta no carro
   b.rota=[[W/2+lado*7,-1.6],[W/2+lado*1.5,-1.4],[6,Z0-0.4],...volta,[bx,bz-0.7],'comprar',...[...volta].reverse(),[6,Z0-0.4],[W/2-lado*1.5,-1.4],[W/2-lado*8,-1.6]];
   b.persona=sortearPersona(); b.passo=0; b.t=0; b.vel=(1.15+Math.random()*0.4)*b.persona.vel; const [x,z]=b.rota[0]; b.obj.position.set(x,b.pe,z); n.g.add(b.obj); n.clientes.push(b);
 }
@@ -803,6 +843,11 @@ export const PRODUTOS={
   cantina:   [['🥪','Misto quente',8,{e:18}], ['🧃','Suco de caixinha',4,{e:8}], ['🍫','Chocolate',5,{e:10,corrida:30}]],
   reforco:   [['📖','Aula de reforço',25,{carisma:2}], ['📝','Simulado',15,{carisma:1}]],
   xerox:     [['🖨️','Imprimir o trabalho',5,{carisma:1}]],
+  musculacao:[['🏋️','Treino com personal',15,{treino:1}], ['🥤','Whey protein',45,{whey:600}], ['⚡','Creatina',35,{creatina:600}], ['🚿','Banho e perfume',12,{carisma:3}], ['💧','Água',3,{e:5}]],
+  salao:     [['💇','Corte e escova (disfarce)',60,{disfarce:true,carisma:4}], ['💅','Unhas feitas',35,{carisma:3}], ['💆','Massagem',50,{e:40}]],
+  lavacar:   [['🚿','Lavagem completa',30,{conserto:'leve'}], ['✨','Lavagem com cera',60,{conserto:'leve',carisma:2}]],
+  pastelaria:[['🥟','Pastel',10,{e:20}], ['🥤','Caldo de cana',8,{e:12,corrida:60}], ['🍽️','Pastel + caldo',16,{e:35}]],
+  motopecas: [['🔧','Conserto da moto',60,{conserto:true}], ['🚀','Escape esportivo (turbo 5 min)',180,{turbo:300}], ['🪖','Capacete (disfarce)',120,{disfarce:true}]],
 };
 // jogador dentro de um negócio aberto (de qualquer jogador)?
 export function lojaAqui(x,z){

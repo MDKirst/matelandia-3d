@@ -27,6 +27,7 @@ import { nuvem } from './nuvem.js';
 import { somTiro, somPancada } from './som.js';
 import { multGolpe } from './academia.js';
 import { iniciarMotoqueiros, atualizarMotoqueiros, golpearMotoqueiro } from './motoqueiros.js';
+import { iniciarMotoboys, atualizarMotoboys } from './motoboys.js';
 import { golpearBriga } from './brigas.js';
 
 const GANGUES=[
@@ -50,6 +51,7 @@ function esquina(c){
 let pronto=false;
 export async function iniciarGangues(){
   iniciarMotoqueiros(falar, carregarModelo).catch(e=>console.warn('motoqueiros',e));   // 4 bondes de moto (motoqueiros.js)
+  iniciarMotoboys(falar, carregarModelo).catch(e=>console.warn('motoboys',e));         // entregadores de lanche (motoboys.js)
   for(const g of GANGUES){
     g.c=toXZ(g.ll[0],g.ll[1]); g.ponto=esquina(g.c); g.membros=[]; g.estado='calmo'; g.liberado=0; g.queimado=0; g.prazo=0; g.aviso=0;
     g.moldes=(await Promise.all(g.modelos.map(carregarModelo))).filter(Boolean);
@@ -152,6 +154,7 @@ export const territorio=(x,z)=>noite()?GANGUES.find(g=>g.c&&dist(x,z,g.c[0],g.c[
 // jog: {x,z,dirigindo,caido} · bater(dano,fx,fz) → true se o jogador desmaiou · aviso(txt)
 export function atualizarGangues(dt, jog, bater, aviso){
   atualizarMotoqueiros(dt, jog);
+  atualizarMotoboys(dt, jog);
   if(!pronto) return; avisar=aviso;
   for(let i=riscos.length-1;i>=0;i--){ const r=riscos[i]; r.t-=dt; if(r.t<=0){ for(const o of r.o){ scene.remove(o); o.geometry.dispose(); } riscos.splice(i,1); } }
   const ehNoite=noite();
