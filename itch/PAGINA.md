@@ -1,6 +1,6 @@
 # Matelândia 3D no itch.io — passo a passo e texto da página
 
-Preparado em 13/12/2026. Nada foi publicado: a página e o envio são feitos pelo Maicon.
+**NO AR desde 13/12/2026: https://mdkirst.itch.io/matelandia-3d** (pública, gratuita, canal `html`, versão 2026.12.13). Quadro 960×540, celular (paisagem) e tela cheia.
 O GitHub Pages continua sendo o endereço principal; o itch é uma segunda vitrine com o mesmo jogo.
 
 ## 1. Gerar o pacote
@@ -65,7 +65,7 @@ Também em: https://mdkirst.github.io/matelandia-3d/
 - **Contador de visitas:** quem jogar pelo itch também conta.
 
 ## Opcional: enviar pelo butler (atualiza só o que mudou)
-O butler não está instalado neste PC. Se quiser usar: baixar em itchio.itch.io/butler, rodar `butler login` (abre o navegador) e depois:
+Para atualizar depois de mudar o jogo: `python tools/empacotar_itch.py` e então (butler já logado neste PC; o executável ficou numa pasta temporária, se sumir baixe de novo em itchio.itch.io/butler):
 ```
 butler push itch/build <seu-usuario>/matelandia-3d:html --userversion 2026.12.13
 ```
