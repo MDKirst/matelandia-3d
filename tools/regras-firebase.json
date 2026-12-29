@@ -5,13 +5,16 @@
     "lotes": {
       ".read": true,
       "$lote": {
-        ".write": "auth != null && (!data.exists() || data.child('dono').val() === auth.uid)",
+        ".write": "auth != null && (!data.exists() || data.child('dono').val() === auth.uid || (data.child('ate').isNumber() ? data.child('ate').val() : 1802055600000) + 2592000000 < now)",
         ".validate": "$lote.matches(/^-?[0-9]{1,5}_-?[0-9]{1,5}$/) && newData.child('dono').val() === auth.uid && newData.child('nome').isString() && newData.child('nome').val().length <= 16",
         "dono": {
           ".validate": true
         },
         "nome": {
           ".validate": true
+        },
+        "ate": {
+          ".validate": "newData.isNumber() && newData.val() <= now + 691200000"
         },
         "$outro": {
           ".validate": false
