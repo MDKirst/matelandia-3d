@@ -17,10 +17,11 @@ import { ESPECIAIS, comoLote } from './especiais-dados.js';
 import { noCampo } from './campos.js';
 import { altura } from './relevo.js';
 import { LX0, LZ0, LX1, LZ1 } from './geo.js';
-import { porModo } from './config.js';
+import { porModo, TAXA } from './config.js';
+import { notificar } from './sino.js';
 import { telaTex, texCache } from './canvastex.js';
 import { lerJogador, gravarJogador } from './nuvem.js';
-import { nuvem, conectarNuvem, aoTrocarConta, ouvirLotes, ouvirBlocos, tomarLote, porBloco, tirarBloco, subirBlocos } from './nuvem.js';
+import { nuvem, conectarNuvem, aoTrocarConta, ouvirLotes, ouvirBlocos, tomarLote, porBloco, tirarBloco, subirBlocos, agora, pagarLote, esvaziarLote } from './nuvem.js';
 
 const W=12, D=24, ALT=20;                          // largura (frente), fundo, altura máxima em blocos
 const COM_CALCADA=new Set(['primary','secondary','tertiary','residential','unclassified','living_street']);
@@ -72,7 +73,7 @@ async function carregarConta(){
   contaPronta=false; const d=await lerJogador(); if(!nuvem.ok) return;
   if(d&&typeof d.saldo==='number'){ salvo.saldo=d.saldo; salvo.negocios=d.negocios||{}; try{ localStorage.setItem(CHAVE,JSON.stringify(salvo)); }catch(e){} hudSaldo(); }
   else gravarJogador(pacote());
-  contaPronta=true;
+  contaPronta=true; setTimeout(cobrarTaxas,3000);
 }
 const fmt=v=>'M$ '+v.toLocaleString('pt-BR');
 function hudSaldo(){ $('saldo').textContent='💰 '+fmt(salvo.saldo); }
@@ -237,10 +238,14 @@ export async function comprar(x,z){
   if(l.dono){ avisar(`Terreno de ${l.donoNome||'outro jogador'}`); return true; }
   if(salvo.saldo<l.preco){ avisar(`Saldo insuficiente (${fmt(salvo.saldo)})`); return true; }
   if(comprando) return true;
-  if(nuvem.ok){ comprando=true; avisar('Comprando…'); const r=await tomarLote(l.id, meuNome()); comprando=false;
+  const naNuvem=nuvem.ok;
+  if(naNuvem){ comprando=true; avisar('Comprando…'); const retomado=l.vencido, ate=agora()>=TAXA.inicio?Math.round(agora()+TAXA.periodo):0;
+    const r=await tomarLote(l.id, meuNome(), ate);
+    if(r==='ok'&&retomado) await esvaziarLote(l.id);              // era de quem não pagou a taxa: sai o que ficou lá
+    comprando=false;
     if(r!=='ok'){ avisar('Alguém comprou antes de você!'); return true; }
     l.dono=nuvem.uid; l.donoNome=meuNome(); }
-  salvo.saldo-=l.preco; salvo.terrenos[l.id]={blocos:[]}; salvar(); hudSaldo(); trocarPlaca(l);
+  salvo.saldo-=l.preco; salvo.terrenos[l.id]=naNuvem?{blocos:[],de:nuvem.uid}:{blocos:[],local:true}; salvar(); hudSaldo(); trocarPlaca(l);
   avisar('Terreno comprado! C para construir'); return true;
 }
 export function alternarObra(x,z){
@@ -252,16 +257,79 @@ export function alternarObra(x,z){
 }
 function sairObra(){ obra.ativa=false; obra.lote=null; $('barra').style.display='none'; fantasma.visible=false; }
 
-// dica do que dá para fazer aqui
+// dica do que dá para fazer aqui (no seu terreno com taxa atrasada, avisa junto)
 export function dicaTerreno(x,z){
+  const t=dicaBase(x,z); if(!t||obra.ativa) return t;
+  const l=loteEm(x,z,1); if(!l||!meu(l)||!nuvem.ok||agora()<=pagoAte(l)) return t;
+  return `${t} · ⚠️ taxa atrasada (${fmt(semanasDevidas(l)*taxaDe(l))}): perde em ${diasPara(l)} dia${diasPara(l)>1?'s':''}`;
+}
+function dicaBase(x,z){
   const l=loteEm(x,z,1); if(!l) { if(obra.ativa) sairObra(); return ''; }
   if(obra.ativa) return 'Clique: colocar · Direito: tirar · 1–8 blocos · 9 porta · 0 janela · P piso · C: sair · V: negócio';
   if(l.especial&&ganchos.especial) return ganchos.especial(l);
   const neg=ganchos.dica?.(l); if(neg) return neg;
   if(!meu(l)&&l.dono) return `Terreno de ${l.donoNome||'outro jogador'}`;
   const tam=l.d<20?'pequeno':l.d>30?'grande':'médio';
-  return meu(l)?'C construir · V construir casa ou negócio':`B comprar terreno ${tam} ${l.w}×${l.d} m (${fmt(l.preco)}) · saldo ${fmt(salvo.saldo)}`;
+  return meu(l)?'C construir · V construir casa ou negócio':`B comprar terreno ${tam} ${l.w}×${l.d} m (${fmt(l.preco)}) · taxa ${fmt(taxaDe(l))}/semana · saldo ${fmt(salvo.saldo)}`;
 }
+
+/* ───────── taxa dos terrenos (28/12, pedido do Maicon) ─────────
+   10% do preço por semana real, a partir de TAXA.inicio. O débito é automático com o jogo aberto (inclusive as
+   semanas que passaram com ele fechado). Faltou saldo: fica devendo e o sininho avisa. Com 30 dias de atraso o
+   terreno perde o dono para todos: a construção e o negócio somem e a placa VENDE-SE volta.
+   lotes/{id}/ate = pago até (ms); terreno sem esse campo conta como pago até TAXA.inicio. */
+const pagoAte=l=>l.ate||TAXA.inicio;
+const venceu=l=>!!l.bruto&&agora()>pagoAte(l)+TAXA.tolerancia;
+export const taxaDe=l=>Math.max(10,Math.round(l.preco*TAXA.parte/10)*10);
+const semanasDevidas=l=>Math.max(0,Math.ceil((agora()-pagoAte(l))/TAXA.periodo));
+const diasPara=l=>Math.max(1,Math.ceil((pagoAte(l)+TAXA.tolerancia-agora())/864e5));
+const dataBR=t=>new Date(t).toLocaleDateString('pt-BR',{day:'2-digit',month:'2-digit'});
+const CH_TAXA='matelandia3d.taxa';
+let cobrando=false;
+async function cobrarTaxas(){
+  if(cobrando||!nuvem.ok||!contaPronta||!lotesLidos) return;
+  const meus=lotes.filter(meu); if(!meus.length) return;
+  let av={}; try{ av=JSON.parse(localStorage.getItem(CH_TAXA))||{}; }catch(e){}
+  const guardar=()=>{ try{ localStorage.setItem(CH_TAXA,JSON.stringify(av)); }catch(e){} };
+  if(agora()<TAXA.inicio){                                         // ainda não começou: explica uma vez
+    if(!av.explicou){ av.explicou=1; guardar(); const s=meus.reduce((a,l)=>a+taxaDe(l),0);
+      notificar('🏛️',`A partir de ${dataBR(TAXA.inicio)} cada terreno paga taxa toda semana. A sua soma ${fmt(s)}. Sai do saldo sozinha; com 30 dias de atraso o terreno volta à venda.`); }
+    return; }
+  const devidos=meus.filter(l=>semanasDevidas(l)>0).sort((a,b)=>pagoAte(a)-pagoAte(b)); if(!devidos.length) return;   // o mais atrasado primeiro
+  cobrando=true; let pago=0, n=0; const uid=nuvem.uid;
+  try{
+    for(const l of devidos){
+      const q=Math.min(semanasDevidas(l),Math.floor(salvo.saldo/taxaDe(l))); if(q<1) continue;
+      const ate=Math.round(pagoAte(l)+q*TAXA.periodo), v=q*taxaDe(l);
+      if(!await pagarLote(l.id,ate)) break;                          // sem confirmação do banco não debita
+      if(uid!==nuvem.uid||!contaPronta) return;                      // trocou de conta no meio
+      l.ate=ate; ganhar(-v); pago+=v; n++; }
+    if(n) notificar('🏛️',`Taxa paga: ${fmt(pago)} (${n} terreno${n>1?'s':''}).`);
+    const falta=devidos.filter(l=>meu(l)&&semanasDevidas(l)>0), hoje=dataBR(agora());
+    if(falta.length&&av.dia!==hoje){ av.dia=hoje; guardar();        // no máximo um aviso de dívida por dia
+      const tot=falta.reduce((a,l)=>a+semanasDevidas(l)*taxaDe(l),0), d=Math.min(...falta.map(diasPara));
+      const txt=`Taxa atrasada: faltam ${fmt(tot)} em ${falta.length} terreno${falta.length>1?'s':''}. O primeiro volta à venda em ${d} dia${d>1?'s':''}.`;
+      notificar('⚠️',txt); avisar(txt); }
+  } finally{ cobrando=false; }
+}
+let lotesLidos=false;
+// passa o que está no banco para o lote, já descontando quem perdeu o prazo
+function aplicarDono(l){
+  const d=l.bruto, antes=l.dono; l.ate=typeof d?.ate==='number'?d.ate:0; const v=venceu(l), mudou=v!==!!l.vencido; l.vencido=v;
+  l.dono=v?null:d?.dono||null; l.donoNome=v?'':d?.nome||'';
+  if(mudou&&l.blocosBanco){ l.blocos=v?new Map():l.blocosBanco; refazer(l); }
+  if(mudou||antes!==l.dono||!l.placa) trocarPlaca(l);
+  if(obra.ativa&&obra.lote===l&&!meu(l)) sairObra();
+  return mudou;
+}
+function conferirPerdidos(){ if(comprando) return;
+  const perdidos=lotes.filter(l=>{ const s=salvo.terrenos[l.id]; return s&&!s.local&&s.de===nuvem.uid&&!meu(l); });
+  if(!perdidos.length) return;
+  for(const l of perdidos){ delete salvo.terrenos[l.id]; if(salvo.negocios) delete salvo.negocios[l.id]; if(salvo.especiais) delete salvo.especiais[l.id]; }
+  salvar(); const n=perdidos.length;
+  notificar('🏛️',n>1?`Você perdeu ${n} terrenos por falta de pagamento da taxa.`:'Você perdeu um terreno por falta de pagamento da taxa.');
+}
+const marcarMeus=()=>{ if(comprando) return; for(const l of lotes) if(meu(l)){ const s=salvo.terrenos[l.id]??={blocos:[]}; s.de=nuvem.uid; delete s.local; } };
 
 /* ───────── mira: raio do mouse até o lote ───────── */
 const ray=new THREE.Raycaster(), ndc=new THREE.Vector2();
@@ -362,24 +430,27 @@ async function ligarNuvem(){
   const porId=new Map(lotes.map(l=>[l.id,l]));
   let primeira=true;
   ouvirLotes(async donos=>{
-    for(const l of lotes){ const d=donos[l.id]; l.dono=d?.dono||null; l.donoNome=d?.nome||''; trocarPlaca(l);
-      if(obra.ativa&&obra.lote===l&&!meu(l)) sairObra(); }
-    if(!primeira) return; primeira=false;
+    for(const l of lotes){ l.bruto=donos[l.id]||null; aplicarDono(l); }
+    lotesLidos=true; conferirPerdidos(); dispatchEvent(new Event('matelandia:lotes'));
+    if(!primeira){ marcarMeus(); return; } primeira=false;
     // migração: terrenos comprados antes, neste navegador
-    for(const [id,bl] of locais){ const l=porId.get(id); if(!l) continue;
+    // (só os comprados sem internet; os da nuvem que sumiram foram perdidos pela taxa, não voltam de graça)
+    for(const [id,bl] of locais){ const l=porId.get(id); if(!l||!salvo.terrenos[id]?.local) continue;
       if(l.dono===nuvem.uid){ continue; }
-      if(!l.dono&&await tomarLote(id, meuNome())==='ok'){ l.dono=nuvem.uid; l.donoNome=meuNome(); trocarPlaca(l); subirBlocos(id, bl); continue; }
+      if(!l.dono&&!l.vencido&&await tomarLote(id, meuNome(), agora()>=TAXA.inicio?Math.round(agora()+TAXA.periodo):0)==='ok'){ l.dono=nuvem.uid; l.donoNome=meuNome(); trocarPlaca(l); subirBlocos(id, bl); continue; }
       delete salvo.terrenos[id]; ganhar(l.preco); avisar('Um terreno seu já tinha dono: dinheiro devolvido'); }
-    for(const l of lotes){ if(meu(l)&&!salvo.terrenos[l.id]) salvo.terrenos[l.id]={blocos:[]}; } salvar();
+    marcarMeus(); salvar(); cobrarTaxas();
   });
+  // o prazo também passa com o jogo aberto
+  setInterval(()=>{ let m=false; for(const l of lotes) if(aplicarDono(l)) m=true; if(m){ conferirPerdidos(); dispatchEvent(new Event('matelandia:lotes')); } cobrarTaxas(); },60e3);
   // só aceita o que o jogo sabe desenhar: dado estragado no banco não pode travar o jogo de ninguém
   const valido=(k,v)=>{ if(!Number.isInteger(v)||v<0||tipoDe(v)>=BLOCOS.length||v>=100+BLOCOS.length) return false;
     const c=k.split(',').map(Number); return c.length===3&&c.every(Number.isInteger)&&c[0]>=0&&c[0]<W&&c[1]>=0&&c[1]<D&&c[2]>=0&&c[2]<ALT; };
   // entrou/saiu da conta Google: o dono muda de identidade → refaz placas e quem pode construir
   aoTrocarConta((n,mudou)=>{ if(!mudou) return; carregarConta();
-    for(const l of lotes){ trocarPlaca(l); if(meu(l)&&!salvo.terrenos[l.id]) salvo.terrenos[l.id]={blocos:[]}; }
+    for(const l of lotes) trocarPlaca(l); marcarMeus();
     if(obra.ativa&&!meu(obra.lote)) sairObra(); salvar(); });
-  for(const l of lotes) ouvirBlocos(l.id, m=>{ for(const [k,v] of m) if(!valido(k,v)) m.delete(k); if(m.size>6000) return; l.blocos=m; refazer(l); });
+  for(const l of lotes) ouvirBlocos(l.id, m=>{ for(const [k,v] of m) if(!valido(k,v)) m.delete(k); if(m.size>6000) return; l.blocosBanco=m; l.blocos=l.vencido?new Map():m; refazer(l); });
 }
 export const lotesMeus=()=>lotes.filter(meu);
 export const meuLoteEm=(x,z)=>{ const l=loteEm(x,z); return l&&meu(l)?l:null; };   // garagem.js

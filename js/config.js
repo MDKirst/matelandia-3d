@@ -26,6 +26,11 @@ export const OVERPASS = [
 ];
 export const OSM_API = 'https://api.openstreetmap.org/api/0.6/map'; // reserva: Overpass às vezes some
 
+// Taxa dos terrenos (28/12, pedido do Maicon): por semana real, debitada sozinha com o jogo aberto.
+// 30 dias de atraso = o terreno volta à venda. ATENÇÃO: inicio e tolerancia também estão em
+// tools/regras-firebase.json (lotes); mudou aqui, mude lá e publique as regras no console do Firebase.
+export const TAXA={ parte:0.10, inicio:1802055600000 /* 08/02/2027 0h de Brasília */, periodo:7*864e5, tolerancia:30*864e5 };
+
 export const AVATAR_PADRAO = 'assets/maicon-animado.glb';
 export const ANDAR = 4, CORRER = 10; // m/s
 export const ALTURA_AVATAR = 1.75;

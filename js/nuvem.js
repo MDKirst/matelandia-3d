@@ -15,6 +15,8 @@ const CONFIG={
 
 // conta: null = anônimo; {nome, foto} = entrou com o Google (o e-mail não é guardado no banco nem mostrado)
 export const nuvem={ ok:false, uid:null, conta:null };
+// hora do servidor: prazo de terreno não pode depender do relógio do computador
+let difRelogio=0; export const agora=()=>Date.now()+difRelogio;
 let db=null, F=null, A=null, au=null, ligando=null;
 const ouvintesConta=new Set();
 export function aoTrocarConta(cb){ ouvintesConta.add(cb); }
@@ -34,7 +36,7 @@ async function ligar(){
     const a=app.initializeApp(CONFIG); au=auth.getAuth(a); A=auth;
     const cred=await new Promise(ok=>{ const sai=auth.onAuthStateChanged(au,u=>{ if(u){ sai(); ok(u); } else auth.signInAnonymously(au).catch(e=>{ console.warn('login anônimo',e); sai(); ok(null); }); }); });
     if(!cred) return false;
-    db=base.getDatabase(a); F=base; nuvem.ok=true; marcarConta(cred); console.info('nuvem: conectado');
+    db=base.getDatabase(a); F=base; F.onValue(F.ref(db,'.info/serverTimeOffset'),s=>{ difRelogio=s.val()||0; }); nuvem.ok=true; marcarConta(cred); console.info('nuvem: conectado');
     auth.onAuthStateChanged(au,u=>{ if(u&&u.uid!==nuvem.uid) marcarConta(u); });
     contarVisita();
     return true;
@@ -88,13 +90,17 @@ export function ouvirBlocos(id, cb){
 // admin (conta Google do criador do jogo): personagem Maicon e outras coisas só dele
 export const ADMINS=['MyJ32756ZkMyoQiaboetnmrVPgr2'];
 export const souAdmin=()=>nuvem.ok&&ADMINS.includes(nuvem.uid);
-export async function tomarLote(id, nome){
+// ate (ms) = taxa paga até quando; só vai depois que a cobrança começa (config.js → TAXA)
+export async function tomarLote(id, nome, ate){
   if(!nuvem.ok) return 'ocupado';
   try{
-    await F.set(ref('lotes/'+id),{ dono:nuvem.uid, nome:(nome||'Visitante').slice(0,16) });
+    await F.set(ref('lotes/'+id),{ dono:nuvem.uid, nome:(nome||'Visitante').slice(0,16), ...(ate?{ate}:{}) });
     return 'ok';
   }catch(e){ console.warn('tomarLote',e); return 'ocupado'; }
 }
+export async function pagarLote(id, ate){ if(!nuvem.ok) return false; try{ await F.set(ref(`lotes/${id}/ate`),ate); return true; }catch(e){ console.warn('pagarLote',e); return false; } }
+// terreno retomado por falta de pagamento: o novo dono tira o que o antigo deixou
+export async function esvaziarLote(id){ if(!nuvem.ok) return; try{ await Promise.all([F.remove(ref('blocos/'+id)),F.remove(ref('negocios/'+id))]); }catch(e){ console.warn('esvaziarLote',e); } }
 export function porBloco(id, k, v){ if(nuvem.ok) F.set(ref(`blocos/${id}/${chave(k)}`),v).catch(e=>console.warn('porBloco',e)); }
 export function tirarBloco(id, k){ if(nuvem.ok) F.remove(ref(`blocos/${id}/${chave(k)}`)).catch(e=>console.warn('tirarBloco',e)); }
 // sobe de uma vez (migração do que estava só no navegador)

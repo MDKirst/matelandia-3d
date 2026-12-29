@@ -792,13 +792,16 @@ ganchos.dica=l=>{
 export async function iniciarNegocios(){
   try{ iniciarAcademia(); }catch(e){ console.warn('academia',e); }
   if(!await conectarNuvem()) return;
-  ouvirNegocios(ns=>{
-    for(const l of lotes){ const t=ns[l.id]?.t, tipo=TIPOS[t]?t:null;
+  let ns=null;
+  const aplicar=()=>{ if(!ns) return;
+    for(const l of lotes){ const t=l.vencido?null:ns[l.id]?.t, tipo=TIPOS[t]?t:null;
       const nm=tipo?limparNomeNeg(ns[l.id].n):'';
       if(tipo===l.negocio&&nm===(l.negNome||'')&&(!tipo||abertos.has(l.id))) continue;
       l.negocio=tipo; l.negNome=nm; if(tipo) abrirNaTela(l); else fecharNaTela(l); }
     if(!negociosLidos){ negociosLidos=true; setTimeout(vigiarVandalos,4000); setInterval(vigiarVandalos,10e3); }   // 4 s: dá tempo de os donos dos lotes chegarem; o intervalo segue (mais devagar) com a aba no fundo
-  });
+  };
+  ouvirNegocios(d=>{ ns=d; aplicar(); });
+  addEventListener('matelandia:lotes',aplicar);                        // terreno perdido pela taxa: o prédio some
 }
 export function atualizarNegocios(dt, px, pz){
   const h=horaJogo(); let dentro=null;
